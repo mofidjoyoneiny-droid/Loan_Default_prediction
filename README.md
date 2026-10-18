@@ -1,5 +1,7 @@
 # Loan Default Risk Prediction (End-to-End MLOps Pipeline)
 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mofidjoyoneiny-droid/Loan_Default_prediction/blob/main/Loan_Default_Colab_Pipeline.ipynb)
+
 ## 1. Project Overview & Executive Summary
 This repository contains a production-grade machine learning pipeline to predict loan default risks under asymmetric financial misclassification costs. The objective is to automate credit underwriting at application time ($t_0$), enabling risk-calibrated credit decisions that minimize financial default losses while maintaining regulatory compliance, fairness, and low latency.
 
