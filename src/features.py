@@ -9,7 +9,6 @@ import sys
 import yaml
 import numpy as np
 import pandas as pd
-from sklearn.preprocessing import RobustScaler
 
 
 def load_params(params_path="params.yaml"):
@@ -31,8 +30,7 @@ class LoanFeaturePipeline:
         self.numeric_caps = {}
         self.cat_modes = {}
         self.one_hot_columns = []
-        self.scaler = RobustScaler()
-        self.final_feature_names = []
+        self.final_medians = {}
 
     def fit(self, df_train):
         print("[FEATURE-ENG] Fitting pipeline exclusively on training partition...")
@@ -52,14 +50,15 @@ class LoanFeaturePipeline:
                 self.numeric_caps[col] = df[col].quantile(self.outlier_cap)
 
         # 2. Learn modes for categorical columns
-        cat_cols = df.select_dtypes(include=["object"]).columns.tolist()
+        cat_cols = df.select_dtypes(include=["object", "string"]).columns.tolist()
         for col in cat_cols:
             self.cat_modes[col] = df[col].mode()[0] if not df[col].mode().empty else "Missing"
 
-        # Run temporary transform to capture exact dummy columns
+        # Fit temporary transform to learn final dummy columns and final medians
         temp_transformed = self._engineer_features(df, is_train=True)
-        self.final_feature_names = temp_transformed.columns.tolist()
-        print(f"[FEATURE-ENG] Learned schema with {len(self.final_feature_names)} engineered features.")
+        self.one_hot_columns = temp_transformed.columns.tolist()
+        self.final_medians = temp_transformed.median().to_dict()
+        print(f"[FEATURE-ENG] Learned schema with {len(self.one_hot_columns)} engineered features.")
         return self
 
     def transform(self, df_input, is_train=False):
@@ -95,14 +94,16 @@ class LoanFeaturePipeline:
         monthly_income = (df["income"] / 12.0) + 1e-5
         df["installment_to_income"] = est_monthly_installment / monthly_income
 
-        # 3. Interest rate spread ratio
-        df["spread_ratio"] = df["Interest_rate_spread"] / (df["rate_of_interest"] + 1e-5)
+        # 3. Interest rate spread ratio (if available at t0)
+        if "Interest_rate_spread" in df.columns and "rate_of_interest" in df.columns:
+            df["spread_ratio"] = df["Interest_rate_spread"] / (df["rate_of_interest"] + 1e-5)
 
         # 4. Combined high risk financial flag (LTV > 80% & DTI > 40%)
         df["high_leverage_flag"] = ((df["LTV"] > 80) & (df["dtir1"] > 40)).astype(int)
 
-        # 5. Upfront charges to loan amount ratio
-        df["upfront_charges_ratio"] = df["Upfront_charges"] / (df["loan_amount"] + 1e-5)
+        # 5. Upfront charges ratio (if available at t0)
+        if "Upfront_charges" in df.columns:
+            df["upfront_charges_ratio"] = df["Upfront_charges"] / (df["loan_amount"] + 1e-5)
 
         # 6. Credit score tier categorization
         df["credit_score_tier"] = pd.cut(
@@ -140,17 +141,20 @@ class LoanFeaturePipeline:
         df_clean = df.drop(columns=cols_to_drop, errors="ignore")
 
         # G. One-Hot Encoding for remaining nominal categories
-        cat_nominal = df_clean.select_dtypes(include=["object", "category"]).columns.tolist()
+        cat_nominal = df_clean.select_dtypes(include=["object", "category", "string"]).columns.tolist()
         df_encoded = pd.get_dummies(df_clean, columns=cat_nominal, drop_first=True)
 
-        # Ensure exact column alignment between train and test
-        if is_train:
-            self.one_hot_columns = df_encoded.columns.tolist()
-            return df_encoded
+        # Align columns
+        if is_train and not self.one_hot_columns:
+            df_out = df_encoded
         else:
-            # Reindex to match train columns exactly, filling missing dummy columns with 0
-            df_aligned = df_encoded.reindex(columns=self.one_hot_columns, fill_value=0)
-            return df_aligned
+            df_out = df_encoded.reindex(columns=self.one_hot_columns, fill_value=0)
+
+        # Fill any remaining NaNs in newly engineered ratios using train medians
+        if self.final_medians:
+            df_out = df_out.fillna(self.final_medians)
+        df_out = df_out.fillna(0)
+        return df_out
 
 
 def run_features(params_path="params.yaml"):

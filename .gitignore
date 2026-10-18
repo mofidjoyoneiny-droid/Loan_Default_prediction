@@ -1,6 +1,8 @@
-﻿data/*
+data/*
 !data/.gitkeep
 __pycache__/
 *.pyc
 .venv/
 mlruns/
+models/*
+!models/.gitkeep

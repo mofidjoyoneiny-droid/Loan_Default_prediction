@@ -22,11 +22,9 @@ features:
   output_test_fe: data/X_test_fe.csv
   output_y_train: data/y_train.csv
   output_y_test: data/y_test.csv
-  drop_cols: [ID, year]
+  # Exclude post-approval lookahead leakage features (pricing/interest determined only after approval)
+  drop_cols: [ID, year, Interest_rate_spread, rate_of_interest, Upfront_charges]
   missing_indicator_cols:
-    - rate_of_interest
-    - Interest_rate_spread
-    - Upfront_charges
     - property_value
     - dtir1
     - income
@@ -45,7 +43,7 @@ train:
   max_depth: 6
   subsample: 0.8
   colsample_bytree: 0.8
-  decision_threshold: 0.28
+  decision_threshold: 0.35
 
 evaluate:
   cost_ratio_fn_fp: 5.0
