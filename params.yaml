@@ -1,0 +1,51 @@
+base:
+  project_name: Loan_Default_prediction
+  random_state: 42
+  target_col: Status
+
+ingest:
+  raw_data_path: data/Loan_Default.csv
+  train_path: data/train.csv
+  test_path: data/test.csv
+  test_size: 0.20
+  stratify: true
+
+validate:
+  expected_rows_min: 100000
+  expected_cols: 34
+  target_values: [0, 1]
+
+features:
+  train_input_path: data/train.csv
+  test_input_path: data/test.csv
+  output_train_fe: data/X_train_fe.csv
+  output_test_fe: data/X_test_fe.csv
+  output_y_train: data/y_train.csv
+  output_y_test: data/y_test.csv
+  drop_cols: [ID, year]
+  missing_indicator_cols:
+    - rate_of_interest
+    - Interest_rate_spread
+    - Upfront_charges
+    - property_value
+    - dtir1
+    - income
+    - LTV
+  log_transform_cols:
+    - income
+    - loan_amount
+    - property_value
+  outlier_cap_percentile: 0.99
+
+train:
+  model_type: xgboost
+  scale_pos_weight: 3.0
+  n_estimators: 300
+  learning_rate: 0.05
+  max_depth: 6
+  subsample: 0.8
+  colsample_bytree: 0.8
+  decision_threshold: 0.28
+
+evaluate:
+  cost_ratio_fn_fp: 5.0

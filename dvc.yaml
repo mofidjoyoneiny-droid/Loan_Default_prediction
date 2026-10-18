@@ -1,0 +1,43 @@
+stages:
+  ingest:
+    cmd: python src/ingest.py
+    deps:
+      - src/ingest.py
+      - data/Loan_Default.csv
+    params:
+      - ingest.raw_data_path
+      - ingest.train_path
+      - ingest.test_path
+      - ingest.test_size
+      - base.random_state
+      - base.target_col
+    outs:
+      - data/train.csv
+      - data/test.csv
+
+  validate:
+    cmd: python src/validate.py
+    deps:
+      - src/validate.py
+      - data/train.csv
+    params:
+      - validate.expected_cols
+      - validate.expected_rows_min
+      - validate.target_values
+
+  features:
+    cmd: python src/features.py
+    deps:
+      - src/features.py
+      - data/train.csv
+      - data/test.csv
+    params:
+      - features.drop_cols
+      - features.missing_indicator_cols
+      - features.log_transform_cols
+      - features.outlier_cap_percentile
+    outs:
+      - data/X_train_fe.csv
+      - data/X_test_fe.csv
+      - data/y_train.csv
+      - data/y_test.csv
