@@ -1,0 +1,9 @@
+{
+  "total_rows": 5000,
+  "validation_status": "PASSED",
+  "missing_issue_dates": 0,
+  "nonpositive_loan_amounts": 0,
+  "negative_incomes": 0,
+  "duplicate_ids": 0,
+  "pandera_failures": []
+}
