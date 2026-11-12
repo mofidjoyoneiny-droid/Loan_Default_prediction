@@ -1,49 +1,77 @@
+# كل إعدادات المشروع هنا وليس داخل الكود
 base:
-  project_name: Loan_Default_prediction
+  project_name: loan_default_prediction
   random_state: 42
-  target_col: Status
+  target_col: loan_status
+  positive_class: Charged Off      # الصنف الإيجابي (1) = متعثّر
+  negative_class: Fully Paid       # الصنف السلبي (0) = سدّد
 
-ingest:
-  raw_data_path: data/Loan_Default.csv
-  train_path: data/train.csv
-  test_path: data/test.csv
-  test_size: 0.20
-  stratify: true
+data:
+  kaggle_dataset: gabrielsantello/lending-club-loan-preprocessed-dataset
+  raw_dir: data/raw
+  raw_file: lending_club_loan_two.csv
+  info_file: lending_club_info.csv
 
 validate:
-  expected_rows_min: 100000
-  expected_cols: 34
-  target_values: [0, 1]
+  report_path: reports/validation_report.json
+  min_rows: 390000
+  expected_columns:
+    - loan_amnt
+    - term
+    - int_rate
+    - installment
+    - grade
+    - sub_grade
+    - emp_title
+    - emp_length
+    - home_ownership
+    - annual_inc
+    - verification_status
+    - issue_d
+    - loan_status
+    - purpose
+    - title
+    - dti
+    - earliest_cr_line
+    - open_acc
+    - pub_rec
+    - revol_bal
+    - revol_util
+    - total_acc
+    - initial_list_status
+    - application_type
+    - mort_acc
+    - pub_rec_bankruptcies
+    - address
+  max_missing_ratio: 0.10          # أعلى نسبة قيم مفقودة مسموحة لأي عمود
+  non_negative_cols:
+    - loan_amnt
+    - int_rate
+    - installment
+    - annual_inc
+    - dti
+    - open_acc
+    - pub_rec
+    - revol_bal
+    - revol_util
+    - total_acc
+    - mort_acc
+    - pub_rec_bankruptcies
+  ranges:                          # [الحد الأدنى, الحد الأعلى]
+    int_rate: [0, 100]
+    loan_amnt: [1, 100000]
+  allowed_values:
+    term: ["36 months", "60 months"]
+    grade: [A, B, C, D, E, F, G]
 
 features:
-  train_input_path: data/train.csv
-  test_input_path: data/test.csv
-  output_train_fe: data/X_train_fe.csv
-  output_test_fe: data/X_test_fe.csv
-  output_y_train: data/y_train.csv
-  output_y_test: data/y_test.csv
-  # Exclude post-approval lookahead leakage features (pricing/interest determined only after approval)
-  drop_cols: [ID, year, Interest_rate_spread, rate_of_interest, Upfront_charges]
-  missing_indicator_cols:
-    - property_value
-    - dtir1
-    - income
-    - LTV
-  log_transform_cols:
-    - income
-    - loan_amount
-    - property_value
-  outlier_cap_percentile: 0.99
+  output_dir: data/processed
+  # سيتم استكمالها في المحاضرات القادمة
 
 train:
-  model_type: xgboost
-  scale_pos_weight: 3.0
-  n_estimators: 300
-  learning_rate: 0.05
-  max_depth: 6
-  subsample: 0.8
-  colsample_bytree: 0.8
-  decision_threshold: 0.35
+  model_dir: models
+  # سيتم استكمالها في المحاضرات القادمة
 
 evaluate:
-  cost_ratio_fn_fp: 5.0
+  metrics_path: reports/metrics.json
+  # سيتم استكمالها في المحاضرات القادمة

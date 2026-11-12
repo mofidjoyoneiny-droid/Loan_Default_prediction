@@ -1,63 +1,52 @@
-"""
-Ingestion stage for Loan Default Prediction Pipeline.
-Loads raw dataset, performs basic structural checks, splits into train and test sets cleanly,
-and saves outputs without lookahead bias.
-"""
+"""ingest.py — تحميل دفعة البيانات الخام من Kaggle إلى data/raw.
 
-import os
-import sys
-import yaml
+التشغيل من جذر المشروع:
+    python -m src.ingest
+"""
+import shutil
+from pathlib import Path
+
 import pandas as pd
-from sklearn.model_selection import train_test_split
+
+from src.utils import ROOT, load_params
 
 
-def load_params(params_path="params.yaml"):
-    with open(params_path, "r", encoding="utf-8") as f:
-        return yaml.safe_load(f)
+def ingest(params: dict | None = None) -> Path:
+    """تنزّل البيانات من Kaggle وتنسخها إلى data/raw. إذا كانت موجودة لا تنزّلها مرة ثانية."""
+    params = params or load_params()
+    cfg = params["data"]
+    raw_dir = ROOT / cfg["raw_dir"]
+    raw_dir.mkdir(parents=True, exist_ok=True)
+
+    files = [cfg["raw_file"], cfg["info_file"]]
+    if all((raw_dir / name).exists() for name in files):
+        print(f"البيانات موجودة مسبقاً في {raw_dir}")
+        return raw_dir / cfg["raw_file"]
+
+    import kagglehub  # نستوردها هنا فقط لأنها مطلوبة عند التنزيل
+
+    download_dir = Path(kagglehub.dataset_download(cfg["kaggle_dataset"]))
+    for name in files:
+        shutil.copy2(download_dir / name, raw_dir / name)
+
+    print(f"تم تنزيل البيانات إلى {raw_dir}")
+    return raw_dir / cfg["raw_file"]
 
 
-def run_ingest(params_path="params.yaml"):
-    params = load_params(params_path)
-    raw_path = params["ingest"]["raw_data_path"]
-    train_path = params["ingest"]["train_path"]
-    test_path = params["ingest"]["test_path"]
-    test_size = params["ingest"]["test_size"]
-    target_col = params["base"]["target_col"]
-    random_state = params["base"]["random_state"]
-    stratify = params["ingest"]["stratify"]
+def load_raw(params: dict | None = None) -> pd.DataFrame:
+    """تقرأ ملف البيانات الخام كـ DataFrame."""
+    params = params or load_params()
+    cfg = params["data"]
+    return pd.read_csv(ROOT / cfg["raw_dir"] / cfg["raw_file"], low_memory=False)
 
-    print(f"[INGEST] Reading raw data from: {raw_path}")
-    if not os.path.exists(raw_path):
-        raise FileNotFoundError(f"Raw data file not found at: {raw_path}")
 
-    df = pd.read_csv(raw_path)
-    print(f"[INGEST] Loaded dataset with shape: {df.shape[0]} rows, {df.shape[1]} columns")
-
-    if target_col not in df.columns:
-        raise ValueError(f"Target column '{target_col}' not found in dataset!")
-
-    stratify_target = df[target_col] if stratify else None
-
-    print(f"[INGEST] Performing stratified train/test split ({1 - test_size:.0%} train, {test_size:.0%} test)...")
-    train_df, test_df = train_test_split(
-        df,
-        test_size=test_size,
-        random_state=random_state,
-        stratify=stratify_target
-    )
-
-    os.makedirs(os.path.dirname(train_path) or ".", exist_ok=True)
-    os.makedirs(os.path.dirname(test_path) or ".", exist_ok=True)
-
-    train_df.to_csv(train_path, index=False)
-    test_df.to_csv(test_path, index=False)
-
-    print(f"[INGEST] Train partition saved to: {train_path} ({len(train_df)} rows)")
-    print(f"[INGEST] Test partition saved to: {test_path} ({len(test_df)} rows)")
-    print(f"[INGEST] Target distribution in Train: {train_df[target_col].value_counts(normalize=True).to_dict()}")
-    print(f"[INGEST] Ingestion stage completed successfully.")
+def load_feature_info(params: dict | None = None) -> pd.DataFrame:
+    """تقرأ ملف وصف الأعمدة (فيه رموز غير UTF-8 لذلك نستخدم latin-1)."""
+    params = params or load_params()
+    cfg = params["data"]
+    return pd.read_csv(ROOT / cfg["raw_dir"] / cfg["info_file"],
+                       encoding="latin-1", index_col="LoanStatNew")
 
 
 if __name__ == "__main__":
-    params_file = sys.argv[1] if len(sys.argv) > 1 else "params.yaml"
-    run_ingest(params_file)
+    ingest()

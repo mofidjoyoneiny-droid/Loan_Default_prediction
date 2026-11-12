@@ -1,60 +1,102 @@
-"""
-Validation stage for Loan Default Prediction Pipeline.
-Performs data integrity, schema assertions, and missingness audits on the training split.
-"""
+"""validate.py — قواعد التحقق من صحة البيانات قبل أي معالجة.
 
-import os
+كل قاعدة ترجع: اسمها، هل نجحت، وتفاصيل. النتيجة تُحفظ في reports/validation_report.json
+وإذا فشلت أي قاعدة يتوقف الـ pipeline.
+
+التشغيل من جذر المشروع:
+    python -m src.validate
+"""
+import json
 import sys
-import yaml
+
 import pandas as pd
 
-
-def load_params(params_path="params.yaml"):
-    with open(params_path, "r", encoding="utf-8") as f:
-        return yaml.safe_load(f)
+from src.ingest import load_raw
+from src.utils import ROOT, load_params
 
 
-def run_validate(params_path="params.yaml"):
-    params = load_params(params_path)
-    train_path = params["ingest"]["train_path"]
-    target_col = params["base"]["target_col"]
-    expected_rows_min = params["validate"]["expected_rows_min"]
-    expected_cols = params["validate"]["expected_cols"]
-    target_values = set(params["validate"]["target_values"])
+def _check(name: str, passed: bool, details) -> dict:
+    return {"rule": name, "passed": bool(passed), "details": details}
 
-    print(f"[VALIDATE] Validating dataset at: {train_path}")
-    if not os.path.exists(train_path):
-        raise FileNotFoundError(f"Train data file not found: {train_path}")
 
-    df = pd.read_csv(train_path)
+def run_checks(df: pd.DataFrame, params: dict) -> list[dict]:
+    """تطبّق كل قواعد التحقق على البيانات وترجع قائمة بالنتائج."""
+    cfg = params["validate"]
+    base = params["base"]
+    results = []
 
-    # 1. Shape assertions
-    n_rows, n_cols = df.shape
-    print(f"[VALIDATE] Training split shape: {n_rows} rows x {n_cols} columns")
-    assert n_cols == expected_cols, f"Column count mismatch! Expected {expected_cols}, got {n_cols}"
-    assert n_rows >= expected_rows_min * 0.7, f"Row count {n_rows} lower than expected minimum!"
+    # 1) عدد الصفوف كافٍ
+    results.append(_check("min_rows", len(df) >= cfg["min_rows"],
+                          {"rows": len(df), "min_rows": cfg["min_rows"]}))
 
-    # 2. Target integrity
-    assert target_col in df.columns, f"Target column '{target_col}' missing from train data!"
-    actual_targets = set(df[target_col].dropna().unique())
-    assert actual_targets.issubset(target_values), f"Unexpected target values: {actual_targets}"
-    assert df[target_col].isna().sum() == 0, "Target column contains missing values!"
+    # 2) كل الأعمدة المتوقعة موجودة
+    missing_cols = sorted(set(cfg["expected_columns"]) - set(df.columns))
+    results.append(_check("expected_columns", not missing_cols,
+                          {"missing_columns": missing_cols}))
 
-    # 3. Missing values audit
-    missing_counts = df.isna().sum()
-    cols_with_missing = missing_counts[missing_counts > 0]
-    print(f"[VALIDATE] Columns with missing values ({len(cols_with_missing)} total):")
-    for col, count in cols_with_missing.items():
-        pct = (count / n_rows) * 100
-        print(f"   - {col}: {count:,} ({pct:.2f}%)")
+    # 3) المتغيّر الهدف فيه القيمتان المتوقعتان فقط وبدون قيم مفقودة
+    target = base["target_col"]
+    if target in df.columns:
+        allowed = {base["positive_class"], base["negative_class"]}
+        found = set(df[target].dropna().unique())
+        results.append(_check("target_values",
+                              found <= allowed and df[target].notna().all(),
+                              {"found": sorted(map(str, found)),
+                               "nulls": int(df[target].isna().sum())}))
 
-    # 4. Critical financial feature assertions
-    assert (df["loan_amount"] > 0).all(), "loan_amount contains non-positive values!"
-    assert (df["Credit_Score"].between(300, 900)).all(), "Credit_Score values outside standard 300-900 range!"
+    # 4) لا يوجد صفوف مكررة
+    n_dup = int(df.duplicated().sum())
+    results.append(_check("no_duplicates", n_dup == 0, {"duplicates": n_dup}))
 
-    print("[VALIDATE] All schema validation and integrity assertions PASSED!")
+    # 5) نسبة القيم المفقودة لكل عمود ضمن الحد المسموح
+    ratios = df.isna().mean()
+    too_many = ratios[ratios > cfg["max_missing_ratio"]].round(4).to_dict()
+    results.append(_check("max_missing_ratio", not too_many,
+                          {"limit": cfg["max_missing_ratio"], "violations": too_many}))
+
+    # 6) الأعمدة الرقمية التي لا يجوز أن تكون سالبة
+    negatives = {c: int((df[c] < 0).sum())
+                 for c in cfg["non_negative_cols"] if c in df.columns}
+    negatives = {c: n for c, n in negatives.items() if n > 0}
+    results.append(_check("non_negative", not negatives, {"violations": negatives}))
+
+    # 7) القيم ضمن المجال المنطقي
+    out_of_range = {}
+    for col, (lo, hi) in cfg["ranges"].items():
+        if col in df.columns:
+            n = int(((df[col] < lo) | (df[col] > hi)).sum())
+            if n:
+                out_of_range[col] = n
+    results.append(_check("value_ranges", not out_of_range, {"violations": out_of_range}))
+
+    # 8) الأعمدة الفئوية تحتوي فقط القيم المسموحة
+    bad_values = {}
+    for col, allowed in cfg["allowed_values"].items():
+        if col in df.columns:
+            extra = set(df[col].dropna().astype(str).str.strip()) - set(map(str, allowed))
+            if extra:
+                bad_values[col] = sorted(extra)
+    results.append(_check("allowed_values", not bad_values, {"violations": bad_values}))
+
+    return results
+
+
+def main() -> None:
+    params = load_params()
+    df = load_raw(params)
+    results = run_checks(df, params)
+
+    report_path = ROOT / params["validate"]["report_path"]
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report = {"passed": all(r["passed"] for r in results), "checks": results}
+    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    for r in results:
+        print(f"{'✅' if r['passed'] else '❌'} {r['rule']}: {r['details']}")
+
+    if not report["passed"]:
+        sys.exit("فشل التحقق من البيانات، راجع التقرير: " + str(report_path))
 
 
 if __name__ == "__main__":
-    params_file = sys.argv[1] if len(sys.argv) > 1 else "params.yaml"
-    run_validate(params_file)
+    main()

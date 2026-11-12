@@ -1,9 +1,67 @@
 {
-  "total_rows": 5000,
-  "validation_status": "PASSED",
-  "missing_issue_dates": 0,
-  "nonpositive_loan_amounts": 0,
-  "negative_incomes": 0,
-  "duplicate_ids": 0,
-  "pandera_failures": []
+  "passed": true,
+  "checks": [
+    {
+      "rule": "min_rows",
+      "passed": true,
+      "details": {
+        "rows": 396030,
+        "min_rows": 390000
+      }
+    },
+    {
+      "rule": "expected_columns",
+      "passed": true,
+      "details": {
+        "missing_columns": []
+      }
+    },
+    {
+      "rule": "target_values",
+      "passed": true,
+      "details": {
+        "found": [
+          "Charged Off",
+          "Fully Paid"
+        ],
+        "nulls": 0
+      }
+    },
+    {
+      "rule": "no_duplicates",
+      "passed": true,
+      "details": {
+        "duplicates": 0
+      }
+    },
+    {
+      "rule": "max_missing_ratio",
+      "passed": true,
+      "details": {
+        "limit": 0.1,
+        "violations": {}
+      }
+    },
+    {
+      "rule": "non_negative",
+      "passed": true,
+      "details": {
+        "violations": {}
+      }
+    },
+    {
+      "rule": "value_ranges",
+      "passed": true,
+      "details": {
+        "violations": {}
+      }
+    },
+    {
+      "rule": "allowed_values",
+      "passed": true,
+      "details": {
+        "violations": {}
+      }
+    }
+  ]
 }

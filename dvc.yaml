@@ -1,34 +1,55 @@
+# pipeline: ingest → validate → features → train → evaluate
+# التشغيل: dvc repro
 stages:
+  ingest:
+    cmd: python -m src.ingest
+    deps:
+      - src/ingest.py
+    params:
+      - data
+    outs:
+      - data/raw
+
   validate:
-    cmd: python -c "import json; print('Validating dataset contract with Pandera')"
+    cmd: python -m src.validate
     deps:
-      - data/raw/accepted_2007_to_2018Q4.csv
+      - src/validate.py
+      - data/raw
+    params:
+      - validate
     outs:
+      - reports/validation_report.json:
+          cache: false
+
+  features:
+    cmd: python -m src.features
+    deps:
+      - src/features.py
+      - data/raw
       - reports/validation_report.json
-
-  split:
-    cmd: python -c "import json; print('Executing temporal split')"
-    deps:
-      - reports/validation_report.json
+    params:
+      - features
     outs:
-      - reports/split_ids.csv
+      - data/processed
 
-  label_audit:
-    cmd: python -c "import json; print('Running Cleanlab Confident Learning')"
+  train:
+    cmd: python -m src.train
     deps:
-      - reports/split_ids.csv
+      - src/train.py
+      - data/processed
+    params:
+      - train
     outs:
-      - reports/label_report.json
-      - reports/label_issues.csv
+      - models
 
-  train_and_evaluate:
-    cmd: python -c "import json; print('Fitting unified pipeline with imputer indicators')"
+  evaluate:
+    cmd: python -m src.evaluate
     deps:
-      - reports/split_ids.csv
-      - reports/feature_columns.json
-    outs:
-      - models/model.joblib
-      - models/model_meta.json
+      - src/evaluate.py
+      - models
+      - data/processed
+    params:
+      - evaluate
     metrics:
       - reports/metrics.json:
           cache: false

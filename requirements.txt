@@ -1,0 +1,12 @@
+pandas
+numpy
+scikit-learn
+matplotlib
+seaborn
+pyyaml
+kagglehub
+mlflow
+dvc
+fastapi
+uvicorn
+pytest

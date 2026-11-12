@@ -1,57 +1,91 @@
-# Loan Default Risk Prediction (End-to-End MLOps Pipeline)
+# 🏦 التنبؤ بتعثّر القروض — Lending Club Loan Default Prediction
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mofidjoyoneiny-droid/Loan_Default_prediction/blob/main/Loan_Default_Colab_Pipeline.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mofidjoyoneiny-droid/Loan_Default_prediction/blob/main/notebooks/Loan_Default_Prediction.ipynb)
 
-## 1. Project Overview & Executive Summary
-This repository contains a production-grade machine learning pipeline to predict loan default risks under asymmetric financial misclassification costs. The objective is to automate credit underwriting at application time ($t_0$), enabling risk-calibrated credit decisions that minimize financial default losses while maintaining regulatory compliance, fairness, and low latency.
-
----
-
-## 2. Six-Field Machine Learning Canvas
-| Field | Specification |
-| :--- | :--- |
-| **Input $\mathbf{x}$** | Applicant financial profile at origination: annual income, debt-to-income (DTI) ratio, revolving credit utilization, verified loan details, collateral valuations (LTV), and historical bureau attributes. |
-| **Output $\mathbf{y}$** | Binary risk classification $y \in \{0, 1\}$ ($1$ = Charged Off / Default, $0$ = Fully Paid) along with a calibrated default risk score $P(y = 1 \mid \mathbf{x})$. |
-| **Prediction time $t_0$** | Instant of credit underwriting prior to loan approval and capital disbursement (strict anti-leakage boundary). |
-| **Decision** | Automated tri-tier policy: instant approval for low risk, adverse rejection for high risk, and manual underwriting review/counter-offers for intermediate risk. |
-| **Metric** | ROC-AUC, PR-AUC, and Defaulter Recall under cost-optimal cutoff ($\theta^* \approx 0.28$), combined with Brier score and Total Misclassification Cost ($C_{\text{FN}} / C_{\text{FP}} = 5$). |
-| **Constraints** | Adverse action explainability (via SHAP / TreeSHAP values for Basel & FCRA compliance), demographic fairness auditing, and low inference latency (<100 ms). |
+مشروع جامعي لمادة **الجوانب العملية في تعلّم الآلة والتعلّم العميق**.
+كل أسبوع نأخذ محاضرة ونطبّق مفاهيمها مباشرة على المشروع.
 
 ---
 
-## 3. Deliverables & Milestone Roadmap
-- [x] **W01:** Framing Pack & Repository Architecture
-- [x] **W02:** Literature Pack (`W02_GroupXX_LiteraturePack.pdf`, `W02_Literature_Pack.md`, `references.bib`)
-- [ ] **W03:** Synthesis & Gap Analysis Table
-- [ ] **W04:** DVC Pipeline Integration (`dvc repro`)
-- [ ] **W05:** Exploratory Data Analysis & Feature Engineering
-- [ ] **W06:** Baselines vs. Cost-Sensitive XGBoost Benchmark
-- [ ] **W07:** Model Explainability with SHAP & Deployment Serving API
+## 1. بيان المشكلة (Six-Field Statement)
+
+| الحقل | التوصيف |
+|---|---|
+| **المدخلات x** | معلومات المقترض والقرض المتاحة لحظة إصدار القرض: مبلغ القرض، المدة، نسبة الفائدة، الدرجة الائتمانية (`grade`)، الدخل السنوي، نسبة الدين إلى الدخل (`dti`)، استخدام الائتمان المتجدد، عدد الحسابات، السجلات العامة السلبية، ملكية السكن، مدة العمل، والغرض من القرض. |
+| **المخرج y** | تصنيف ثنائي: `1` = متعثّر (`Charged Off`) و`0` = سدّد (`Fully Paid`)، مع **احتمال التعثّر** P(y=1 \| x). |
+| **لحظة التنبؤ t0** | لحظة إصدار القرض (`issue_d`). أي معلومة تُعرف بعد هذه اللحظة ممنوعة من المدخلات لتجنّب تسرّب البيانات (Data Leakage). |
+| **القرار** | قبول القرض إذا كان احتمال التعثّر منخفضاً، رفضه إذا كان مرتفعاً، وتحويله لمراجعة يدوية إذا كان متوسطاً. |
+| **المقياس** | بما أن البيانات غير متوازنة (80% / 20%) لا نعتمد على Accuracy، بل على **ROC-AUC** و**PR-AUC** و**Recall للمتعثّرين**، مع مراعاة أن تكلفة قبول متعثّر (FN) أعلى بكثير من تكلفة رفض مقترض جيد (FP). |
+| **القيود** | قابلية التفسير (سبب القرار لكل مقترض)، العدالة وعدم التحيّز، زمن استجابة منخفض، وقابلية إعادة إنتاج النتائج. |
 
 ---
 
-## 4. Repository Architecture
-The repository adheres to production MLOps engineering standards:
+## 2. البيانات
+- **المصدر:** [Kaggle — Lending Club Loan Pre-Processed Dataset](https://www.kaggle.com/datasets/gabrielsantello/lending-club-loan-preprocessed-dataset)
+- **الحجم:** 396,030 قرض × 27 عمود
+- **الهدف:** `loan_status` — 80.4% `Fully Paid` و19.6% `Charged Off`
+- البيانات **لا تُرفع إلى GitHub** (مجلد `data/` موجود في `.gitignore`)، وتُحمَّل مباشرة من Kaggle عبر `src/ingest.py`.
+
+---
+
+## 3. هيكل المستودع
 
 ```text
 project/
-├── data/                             # Tracked by DVC (excluded from Git versioning)
+├── data/                 # البيانات (غير مرفوعة على Git)
 ├── src/
-│   ├── ingest.py                     # Automated data extraction and remote batch loading
-│   ├── validate.py                   # Schema validation and data integrity assertion rules
-│   ├── features.py                   # Feature engineering constrained strictly to t0 features
-│   ├── train.py                      # Model training with XGBoost and MLflow experiment tracking
-│   ├── evaluate.py                   # Performance metrics, probability calibration, and fairness audits
-│   └── serve/                        # Real-time inference service (FastAPI + Dockerfile)
-│       ├── main.py                   # API endpoints (/predict, /explain)
-│       └── Dockerfile                # Container definition for reproducible deployment
-├── monitoring/                       # Data drift detection and automatic retraining triggers
-├── tests/                            # Unit and integration tests executed by CI/CD
-├── dvc.yaml                          # End-to-end reproducible pipeline definition
-├── params.yaml                       # Centralized configuration and hyperparameter repository
-├── W02_GroupXX_LiteraturePack.pdf    # Standalone 4-page academic literature pack deliverable
-├── W02_Literature_Pack.md            # Full markdown text of literature search and extraction forms
-├── references.bib                    # Verified BibTeX library of the 15 audited studies
-├── generate_w02_pdf.py               # Compilation script for the academic deliverable
-└── README.md                         # Project specification and reproducibility guide
+│   ├── ingest.py         # تحميل دفعة البيانات من Kaggle إلى data/raw
+│   ├── validate.py       # قواعد التحقق من صحة البيانات
+│   ├── features.py       # بناء المتغيرات x باستخدام بيانات متاحة حتى t0 فقط
+│   ├── train.py          # التدريب وتسجيل التجارب في MLflow
+│   ├── evaluate.py       # المقاييس، المعايرة، والعدالة
+│   └── serve/            # واجهة FastAPI (/predict, /explain) + Dockerfile
+├── monitoring/           # تقارير انحراف البيانات ومتى نعيد التدريب
+├── tests/                # اختبارات الوحدة
+├── notebooks/            # notebook المشروع مقسّم حسب المحاضرات
+├── reports/              # تقرير PDF لكل محاضرة + مخرجات التحقق والتقييم
+├── dvc.yaml              # pipeline: ingest → validate → features → train → evaluate
+├── params.yaml           # كل الإعدادات هنا وليس داخل الكود
+└── README.md             # بيان المشكلة + طريقة إعادة الإنتاج
 ```
+
+---
+
+## 4. طريقة إعادة الإنتاج
+
+### على Google Colab (الطريقة الأساسية)
+1. اضغط زر **Open in Colab** في الأعلى.
+2. `Runtime → Run all`. الـ notebook يسحب المستودع ويحمّل البيانات من Kaggle تلقائياً.
+
+### محلياً
+```bash
+git clone https://github.com/mofidjoyoneiny-droid/Loan_Default_prediction.git
+cd Loan_Default_prediction
+pip install -r requirements.txt
+
+python -m src.ingest      # تحميل البيانات من Kaggle
+python -m src.validate    # التحقق من صحة البيانات
+pytest tests              # تشغيل الاختبارات
+
+dvc repro                 # تشغيل الـ pipeline كاملاً
+```
+
+---
+
+## 5. سجل المحاضرات
+
+| # | المحاضرة | ما تم تطبيقه | التقرير |
+|---|---|---|---|
+| 0 | الإعداد | هيكل المستودع، تحميل البيانات من Kaggle، قواعد التحقق، نظرة أولى | — |
+
+## 6. حالة مراحل الـ Pipeline
+
+| المرحلة | الحالة |
+|---|---|
+| `ingest` | ✅ جاهزة |
+| `validate` | ✅ جاهزة (8 قواعد + اختبارات) |
+| `features` | ⏳ في المحاضرات القادمة |
+| `train` | ⏳ في المحاضرات القادمة |
+| `evaluate` | ⏳ في المحاضرات القادمة |
+| `serve` | ⏳ في المحاضرات القادمة |
+| `monitoring` | ⏳ في المحاضرات القادمة |

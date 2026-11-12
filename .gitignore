@@ -1,9 +1,28 @@
+# البيانات لا تُرفع إلى GitHub (تُحمَّل من Kaggle عبر src/ingest.py)
 data/*
 !data/.gitkeep
+*.csv
+*.zip
+*.parquet
+
+# مخرجات التدريب
+models/
+mlruns/
+mlartifacts/
+
+# DVC (ملفات الكاش المحلية)
+/.dvc/cache
+/.dvc/tmp
+
+# ملفات مؤقتة
+.ipynb_checkpoints/
 __pycache__/
 *.pyc
+.pytest_cache/
 .venv/
-mlruns/
-models/*
-!models/.gitkeep
-!models/model_meta.json
+.DS_Store
+Thumbs.db
+
+# بيانات اعتماد
+kaggle.json
+.env
