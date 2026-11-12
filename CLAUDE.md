@@ -65,6 +65,7 @@ Claude cannot read its own context-usage percentage; the user sees it (status li
   3. Hand the remaining work to a new session (`hand_off_to_session`), or tell the user to open a new session — the new session only needs this file.
 - **Keep context small:** never print whole DataFrames, the notebook JSON, or the full CSV; use `head`, `tail`, column subsets, and test scripts that print only summaries. Delegate large reads/searches to a subagent and keep only its conclusion.
 - Durable decisions (metrics, thresholds, excluded columns, user preferences) go in this file, not just in chat.
+- **Specs only for big lectures:** no general specs system. If one lecture's work will span more than one session (likely W05–W06, W10, W12), write `specs/WNN.md` (goal, requirements, out of scope, acceptance checks, task checklist, decisions log), keep its checklist updated, and mark it `done` when the lecture is finished.
 
 ## Current state
 
