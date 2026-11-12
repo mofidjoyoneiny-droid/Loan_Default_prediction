@@ -1,9 +1,9 @@
-"""validate.py — قواعد التحقق من صحة البيانات قبل أي معالجة.
+"""validate.py — data validation rules, applied before any processing.
 
-كل قاعدة ترجع: اسمها، هل نجحت، وتفاصيل. النتيجة تُحفظ في reports/validation_report.json
-وإذا فشلت أي قاعدة يتوقف الـ pipeline.
+Each rule returns its name, whether it passed, and details. Results are saved to
+reports/validation_report.json, and the pipeline stops if any rule fails.
 
-التشغيل من جذر المشروع:
+Run from the project root:
     python -m src.validate
 """
 import json
@@ -20,21 +20,21 @@ def _check(name: str, passed: bool, details) -> dict:
 
 
 def run_checks(df: pd.DataFrame, params: dict) -> list[dict]:
-    """تطبّق كل قواعد التحقق على البيانات وترجع قائمة بالنتائج."""
+    """Apply every validation rule to the data and return a list of results."""
     cfg = params["validate"]
     base = params["base"]
     results = []
 
-    # 1) عدد الصفوف كافٍ
+    # 1) enough rows
     results.append(_check("min_rows", len(df) >= cfg["min_rows"],
                           {"rows": len(df), "min_rows": cfg["min_rows"]}))
 
-    # 2) كل الأعمدة المتوقعة موجودة
+    # 2) all expected columns are present
     missing_cols = sorted(set(cfg["expected_columns"]) - set(df.columns))
     results.append(_check("expected_columns", not missing_cols,
                           {"missing_columns": missing_cols}))
 
-    # 3) المتغيّر الهدف فيه القيمتان المتوقعتان فقط وبدون قيم مفقودة
+    # 3) target has only the two expected classes and no missing values
     target = base["target_col"]
     if target in df.columns:
         allowed = {base["positive_class"], base["negative_class"]}
@@ -44,23 +44,23 @@ def run_checks(df: pd.DataFrame, params: dict) -> list[dict]:
                               {"found": sorted(map(str, found)),
                                "nulls": int(df[target].isna().sum())}))
 
-    # 4) لا يوجد صفوف مكررة
+    # 4) no duplicate rows
     n_dup = int(df.duplicated().sum())
     results.append(_check("no_duplicates", n_dup == 0, {"duplicates": n_dup}))
 
-    # 5) نسبة القيم المفقودة لكل عمود ضمن الحد المسموح
+    # 5) missing-value share per column is within the limit
     ratios = df.isna().mean()
     too_many = ratios[ratios > cfg["max_missing_ratio"]].round(4).to_dict()
     results.append(_check("max_missing_ratio", not too_many,
                           {"limit": cfg["max_missing_ratio"], "violations": too_many}))
 
-    # 6) الأعمدة الرقمية التي لا يجوز أن تكون سالبة
+    # 6) numeric columns that must not be negative
     negatives = {c: int((df[c] < 0).sum())
                  for c in cfg["non_negative_cols"] if c in df.columns}
     negatives = {c: n for c, n in negatives.items() if n > 0}
     results.append(_check("non_negative", not negatives, {"violations": negatives}))
 
-    # 7) القيم ضمن المجال المنطقي
+    # 7) values within a plausible range
     out_of_range = {}
     for col, (lo, hi) in cfg["ranges"].items():
         if col in df.columns:
@@ -69,7 +69,7 @@ def run_checks(df: pd.DataFrame, params: dict) -> list[dict]:
                 out_of_range[col] = n
     results.append(_check("value_ranges", not out_of_range, {"violations": out_of_range}))
 
-    # 8) الأعمدة الفئوية تحتوي فقط القيم المسموحة
+    # 8) categorical columns contain only allowed values
     bad_values = {}
     for col, allowed in cfg["allowed_values"].items():
         if col in df.columns:
@@ -95,7 +95,7 @@ def main() -> None:
         print(f"{'✅' if r['passed'] else '❌'} {r['rule']}: {r['details']}")
 
     if not report["passed"]:
-        sys.exit("فشل التحقق من البيانات، راجع التقرير: " + str(report_path))
+        sys.exit("Data validation failed, see report: " + str(report_path))
 
 
 if __name__ == "__main__":

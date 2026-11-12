@@ -1,20 +1,20 @@
-# البيانات لا تُرفع إلى GitHub (تُحمَّل من Kaggle عبر src/ingest.py)
+# Data is never committed (downloaded from Kaggle by src/ingest.py)
 data/*
 !data/.gitkeep
 *.csv
 *.zip
 *.parquet
 
-# مخرجات التدريب
+# Training outputs
 models/
 mlruns/
 mlartifacts/
 
-# DVC (ملفات الكاش المحلية)
+# DVC local cache
 /.dvc/cache
 /.dvc/tmp
 
-# ملفات مؤقتة
+# Temporary files
 .ipynb_checkpoints/
 __pycache__/
 *.pyc
@@ -23,6 +23,6 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# بيانات اعتماد
+# Credentials
 kaggle.json
 .env

@@ -1,5 +1,5 @@
 # pipeline: ingest → validate → features → train → evaluate
-# التشغيل: dvc repro
+# Run: dvc repro
 stages:
   ingest:
     cmd: python -m src.ingest

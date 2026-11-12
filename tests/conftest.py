@@ -1,4 +1,4 @@
-"""يضيف جذر المشروع إلى المسار حتى نقدر نستورد src أثناء الاختبارات."""
+"""Add the project root to sys.path so tests can import src."""
 import sys
 from pathlib import Path
 

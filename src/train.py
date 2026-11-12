@@ -1,18 +1,18 @@
-"""train.py — تدريب النموذج وتسجيل التجارب في MLflow.
+"""train.py — train models and log every run to MLflow.
 
-كل تجربة تُسجَّل مع إعداداتها (params) ونتائجها (metrics) حتى نقدر نقارن بين النماذج.
+Each run is logged with its settings (params) and results (metrics) so models can be compared.
 
-⏳ سيتم تنفيذ هذه المرحلة في المحاضرات القادمة.
+⏳ To be implemented in upcoming lectures.
 
-التشغيل من جذر المشروع:
+Run from the project root:
     python -m src.train
 """
 from src.utils import load_params
 
 
 def train(params: dict):
-    """تدرّب النموذج وترجعه."""
-    raise NotImplementedError("سيتم تنفيذ هذه المرحلة في محاضرة قادمة")
+    """Train the model and return it."""
+    raise NotImplementedError("To be implemented in an upcoming lecture")
 
 
 def main() -> None:

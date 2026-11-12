@@ -1,4 +1,4 @@
-# البناء من جذر المشروع:
+# Build from the project root:
 #   docker build -f src/serve/Dockerfile -t loan-default-api .
 FROM python:3.12-slim
 

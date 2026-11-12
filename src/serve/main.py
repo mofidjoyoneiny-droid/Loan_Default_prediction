@@ -1,12 +1,12 @@
-"""serve/main.py — واجهة FastAPI لتقديم التنبؤات.
+"""serve/main.py — FastAPI app that serves predictions.
 
-النقاط:
-    POST /predict  ← احتمال تعثّر المقترض
-    POST /explain  ← سبب القرار (أهم المتغيرات المؤثرة)
+Endpoints:
+    POST /predict  -> default probability for one applicant
+    POST /explain  -> reasons behind the decision (most influential features)
 
-⏳ سيتم ربطها بالنموذج المدرّب في المحاضرات القادمة.
+⏳ To be connected to the trained model in upcoming lectures.
 
-التشغيل محلياً:
+Run locally:
     uvicorn src.serve.main:app --reload
 """
 from fastapi import FastAPI, HTTPException
@@ -21,9 +21,9 @@ def health() -> dict:
 
 @app.post("/predict")
 def predict(applicant: dict) -> dict:
-    raise HTTPException(status_code=501, detail="النموذج لم يُدرَّب بعد")
+    raise HTTPException(status_code=501, detail="Model not trained yet")
 
 
 @app.post("/explain")
 def explain(applicant: dict) -> dict:
-    raise HTTPException(status_code=501, detail="النموذج لم يُدرَّب بعد")
+    raise HTTPException(status_code=501, detail="Model not trained yet")

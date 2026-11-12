@@ -1,4 +1,4 @@
-"""اختبارات وحدة لقواعد التحقق في src/validate.py (تعمل بدون تنزيل البيانات)."""
+"""Unit tests for the rules in src/validate.py (no data download needed)."""
 import copy
 
 import numpy as np
@@ -12,13 +12,13 @@ from src.validate import run_checks
 @pytest.fixture
 def params():
     p = copy.deepcopy(load_params())
-    p["validate"]["min_rows"] = 4  # بيانات الاختبار صغيرة
+    p["validate"]["min_rows"] = 4  # test data is tiny
     return p
 
 
 @pytest.fixture
 def good_df(params):
-    """بيانات صغيرة سليمة تحقق كل القواعد."""
+    """Small clean DataFrame that passes every rule."""
     n = 4
     df = pd.DataFrame({c: ["x"] * n for c in params["validate"]["expected_columns"]})
     for c in params["validate"]["non_negative_cols"]:
@@ -63,7 +63,7 @@ def test_out_of_range_fails(good_df, params):
 
 
 def test_too_many_missing_fails(good_df, params):
-    good_df.loc[:1, "mort_acc"] = np.nan  # 50% مفقود
+    good_df.loc[:1, "mort_acc"] = np.nan  # 50% missing
     assert "max_missing_ratio" in _failed(run_checks(good_df, params))
 
 

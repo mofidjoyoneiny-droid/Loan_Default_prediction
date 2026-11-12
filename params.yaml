@@ -1,10 +1,10 @@
-# كل إعدادات المشروع هنا وليس داخل الكود
+# Every project setting lives here, not in code
 base:
   project_name: loan_default_prediction
   random_state: 42
   target_col: loan_status
-  positive_class: Charged Off      # الصنف الإيجابي (1) = متعثّر
-  negative_class: Fully Paid       # الصنف السلبي (0) = سدّد
+  positive_class: Charged Off      # positive class (y = 1) = default
+  negative_class: Fully Paid       # negative class (y = 0) = repaid
 
 data:
   kaggle_dataset: gabrielsantello/lending-club-loan-preprocessed-dataset
@@ -43,7 +43,7 @@ validate:
     - mort_acc
     - pub_rec_bankruptcies
     - address
-  max_missing_ratio: 0.10          # أعلى نسبة قيم مفقودة مسموحة لأي عمود
+  max_missing_ratio: 0.10          # max allowed share of missing values per column
   non_negative_cols:
     - loan_amnt
     - int_rate
@@ -57,7 +57,7 @@ validate:
     - total_acc
     - mort_acc
     - pub_rec_bankruptcies
-  ranges:                          # [الحد الأدنى, الحد الأعلى]
+  ranges:                          # [min, max]
     int_rate: [0, 100]
     loan_amnt: [1, 100000]
   allowed_values:
@@ -66,12 +66,12 @@ validate:
 
 features:
   output_dir: data/processed
-  # سيتم استكمالها في المحاضرات القادمة
+  # to be completed in upcoming lectures
 
 train:
   model_dir: models
-  # سيتم استكمالها في المحاضرات القادمة
+  # to be completed in upcoming lectures
 
 evaluate:
   metrics_path: reports/metrics.json
-  # سيتم استكمالها في المحاضرات القادمة
+  # to be completed in upcoming lectures

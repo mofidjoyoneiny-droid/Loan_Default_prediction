@@ -1,19 +1,19 @@
-"""evaluate.py — تقييم النموذج: المقاييس، المعايرة (Calibration)، والعدالة (Fairness).
+"""evaluate.py — model evaluation: metrics, calibration, fairness.
 
-بما أن البيانات غير متوازنة (80% / 20%) لن نعتمد على Accuracy وحدها،
-بل على ROC-AUC وPR-AUC وRecall للصنف المتعثّر.
+The data is imbalanced (80% / 20%), so accuracy alone is misleading.
+We report Recall and Precision on Charged Off, PR-AUC and ROC-AUC.
 
-⏳ سيتم تنفيذ هذه المرحلة في المحاضرات القادمة.
+⏳ To be implemented in upcoming lectures.
 
-التشغيل من جذر المشروع:
+Run from the project root:
     python -m src.evaluate
 """
 from src.utils import load_params
 
 
 def evaluate(params: dict) -> dict:
-    """تحسب المقاييس وترجعها كقاموس، وتحفظها في reports/metrics.json."""
-    raise NotImplementedError("سيتم تنفيذ هذه المرحلة في محاضرة قادمة")
+    """Compute metrics, return them as a dict and save them to reports/metrics.json."""
+    raise NotImplementedError("To be implemented in an upcoming lecture")
 
 
 def main() -> None:

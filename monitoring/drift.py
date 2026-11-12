@@ -1,17 +1,17 @@
-"""monitoring/drift.py — مراقبة انحراف البيانات (Data Drift) وتحديد متى نعيد التدريب.
+"""monitoring/drift.py — data drift reports and retraining trigger.
 
-الفكرة: نقارن توزيع البيانات الجديدة مع بيانات التدريب، وإذا تغيّر التوزيع
-بشكل كبير نطلق إعادة تدريب النموذج.
+Idea: compare the distribution of new data with the training data; if it changes
+significantly, trigger retraining.
 
-⏳ سيتم تنفيذها في المحاضرات القادمة.
+⏳ To be implemented in upcoming lectures.
 """
 
 
 def drift_report(reference, current) -> dict:
-    """تقارن بين بيانات التدريب (reference) والبيانات الجديدة (current)."""
-    raise NotImplementedError("سيتم تنفيذها في محاضرة قادمة")
+    """Compare training data (reference) with new data (current)."""
+    raise NotImplementedError("To be implemented in an upcoming lecture")
 
 
 def should_retrain(report: dict) -> bool:
-    """ترجع True إذا كان الانحراف كبيراً ويستدعي إعادة التدريب."""
-    raise NotImplementedError("سيتم تنفيذها في محاضرة قادمة")
+    """Return True if drift is large enough to require retraining."""
+    raise NotImplementedError("To be implemented in an upcoming lecture")
