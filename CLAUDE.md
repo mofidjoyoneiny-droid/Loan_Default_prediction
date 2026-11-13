@@ -51,7 +51,7 @@ dvc repro                            # full pipeline (stages after validate stil
 
 1. Read the lecture (extract slide text with a script; don't dump the raw file into context) and confirm with the user what the lecture's deliverable is.
 2. Implement in `src/` + `params.yaml` + tests where it concerns a pipeline stage; add a `# WNN — Title` notebook section and update its TOC.
-3. Update README "Lecture Log" (and "Pipeline Status" if a stage changed), and the **Current state** section below.
+3. Update README "Lecture Log" (and "Pipeline Status" if a stage changed), the **Current state** section below, and add a dated entry at the top of `WORKLOG.md` (Did / Files / Decisions / Findings / Next). `WORKLOG.md` is updated in **every** working session, not only per lecture.
 4. Run `pytest tests` and the touched notebook cells, then commit (one commit per lecture) and push.
 
 ## Context preservation rules
@@ -69,9 +69,10 @@ Claude cannot read its own context-usage percentage; the user sees it (status li
 
 ## Current state
 
-_Last updated: W01 (2026-11-12)._
+_Last updated: W02 kickoff (2026-11-13). Full history in `WORKLOG.md`._
 
 - **Done:** W01 — repo structure, Kaggle ingestion, 8 validation rules (+8 tests), six-field statement in README and notebook.
+- **In progress:** W02 — Data engineering. Lecture read; data audited against P1–P6 (findings in `WORKLOG.md`). User is proposing solutions; nothing implemented yet. CP1 deliverable: data inventory + Pandera schema + datasheet + `dvc.yaml` validate → split → train.
 - **Initial goal (from W01, to be revisited after baselines):** Recall ≥ 0.70 on `Charged Off` while rejecting ≤ 30% of good borrowers; must beat majority and `grade`-rule baselines.
-- **Next:** W02 — Data engineering (waiting for the lecture).
-- **Open decisions:** none.
+- **Critical data fact:** `address` zip code leaks the target (10 synthetic zips; 3 are 100% default, 3 are 0%). Never let `address` or anything derived from it into x.
+- **Open decisions:** t₀ = application vs. issuance (lecture example uses application); treatment of each P1–P6 finding.

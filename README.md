@@ -50,6 +50,7 @@ project/
 ├── reports/              # weekly PDF reports + validation / evaluation outputs
 ├── dvc.yaml              # pipeline: ingest → validate → features → train → evaluate
 ├── params.yaml           # every setting lives here, not in code
+├── WORKLOG.md            # dated log of every step, changed file and decision
 └── README.md             # six-field statement + how to reproduce
 ```
 
@@ -81,6 +82,8 @@ dvc repro                 # run the full pipeline
 | Week | Lecture | Applied to the project |
 |---|---|---|
 | W01 | The ML Project Lifecycle | Six-field problem statement, repository structure, data ingestion and validation |
+
+Detailed, dated log of every step: [WORKLOG.md](WORKLOG.md).
 
 ## 6. Pipeline Status
 
