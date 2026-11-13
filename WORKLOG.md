@@ -12,6 +12,101 @@ Each entry lists:
 
 ---
 
+## 2026-11-13 — W02 implementation: all six problems fixed, CP1 done
+
+**Did**
+- User proposed a solution per problem (P1–P6); reviewed each against the
+  audit below, corrected three (P1's rebalancing idea, P3's group split,
+  P6's feature store — see Decisions), confirmed the other three, then
+  implemented all six. Full checklist and results: `specs/W02.md`.
+- **P1:** `DATASHEET.md` (Gebru et al. structure) + `reports/inventory.csv`,
+  documenting selective labels and survivorship bias explicitly; no
+  rebalancing source (rejected applications have no outcome).
+- **P2:** `src/schema.py` — a Pandera `DataFrameSchema` (`RAW_SCHEMA`) with
+  types, nullability, categorical `isin`, numeric ranges and 5 row-level
+  consistency checks; wired into `src/validate.py` as the `data_contract`
+  rule (replaced the old `non_negative`/`value_ranges`/`allowed_values`
+  rules). Verified against the real data: catches exactly the 1,176 invalid
+  values found in the audit (8 `dti` sentinels, 1,167 `revol_util` > 100%, 1
+  `annual_inc` ≤ 0), 0 false positives. `installment_mismatch_count` added
+  as an informational-only check (1,604 rows, never fails the batch).
+- **P3:** `src/split.py` — time-ordered split on `issue_d` (80/20 by month
+  boundary, not by row), since there is no borrower id and 0 duplicates
+  exist. Verified: cutoff 2015-05-01, train 317,613 / test 78,417, 0
+  id overlap.
+- **P4:** `src/label_audit.py` — cleanlab confident learning:
+  `cross_val_predict` (5-fold, out-of-sample) with a baseline
+  `LogisticRegression`, then `find_label_issues`. Verified: 122,831/396,030
+  rows flagged (31.0%). Inspected the top 8: mostly grade-A loans that
+  defaulted and grade-F/G loans that were repaid — real, surprising
+  outcomes, not labeling errors (documented clearly, since 31% is far above
+  a normal annotation-noise rate and could be misread).
+- **P5:** mechanism-specific imputation inside `src/features.py`'s
+  `ColumnTransformer`: `mort_acc`/`emp_length_years` → median + missing
+  indicator (MAR/MNAR); `dti`/`revol_util`/`pub_rec_bankruptcies` → median
+  (near-MCAR once P2's invalid values are coerced to NaN); `annual_inc`,
+  `revol_bal` → median + log1p + scale (right-skewed). Verified: 0 NaN in
+  the transformed output.
+- **P6:** `build_preprocessor` (`ColumnTransformer`) wrapped with the
+  classifier in one `sklearn.Pipeline` in `src/train.py`; no feature store
+  (one model, batch predictions — lecture slide 31 says not to build one
+  yet). `src/features.build_features` selects x by an **allow-list**, not a
+  drop-list — the structural guard against `address` or any other forbidden
+  column reaching the model.
+- Added `specs/W02.md` (goal, requirements, decisions log, acceptance
+  checks). Updated `dvc.yaml` (`validate → split → label_audit → features →
+  train`, with a note that `validate` fails by design on this snapshot, so
+  `dvc repro` currently stops there), `params.yaml` (new `split:`,
+  `label_audit:` sections; rewritten `features:`), `requirements.txt`
+  (+pandera, +cleanlab — both already usable on local Python 3.14).
+- 13 new/replacement tests (`test_schema.py`, `test_split.py`,
+  `test_features.py`, rewritten `test_validate.py`); 22 total, all passing.
+- Notebook: replaced the W02 placeholder with 13 cells (`W02.1`–`W02.6` +
+  intro + summary), TOC updated to ✅.
+- Updated README (Lecture Log, Pipeline Status, Repository Structure, How
+  to Reproduce) and `CLAUDE.md` (Commands, Architecture, Data facts that
+  matter, Current state).
+
+**Files**
+- Added: `DATASHEET.md`, `reports/inventory.csv`, `src/schema.py`,
+  `src/split.py`, `src/label_audit.py`, `specs/W02.md`,
+  `tests/test_schema.py`, `tests/test_split.py`, `tests/test_features.py`.
+- Changed: `src/validate.py`, `src/features.py`, `src/train.py`,
+  `params.yaml`, `dvc.yaml`, `requirements.txt`, `.gitignore`,
+  `tests/test_validate.py`, `notebooks/Loan_Default_Prediction.ipynb`,
+  `README.md`, `CLAUDE.md`.
+
+**Decisions**
+- Corrected the user's P1 proposal: no external source can rebalance this
+  data, because Lending Club's rejected applications have no outcome at
+  all; a scope statement (datasheet) is the fix, not more data.
+- Corrected P3: a group split needs a borrower id, which does not exist
+  here (and 0 duplicates were found anyway) — used a time-ordered split
+  instead.
+- Corrected P6: a feature store is not needed for one model with batch
+  predictions (the lecture's own guidance); used one `sklearn.Pipeline`.
+- `split_ids.csv` and `label_issues.csv` are row-level (8.9 MB / similar)
+  and fully regenerable from the raw data + `params.yaml` — kept in
+  git-ignored `data/processed/`, not committed; only their small JSON
+  summaries are committed to `reports/`.
+- The Pandera contract (`src/schema.py`) is kept as code, not YAML config —
+  the one deliberate exception to "settings live in params.yaml": the
+  lecture's own point is that a data contract is naturally code-shaped.
+- `validate` is left failing by design on the current snapshot (the
+  contract correctly flags 1,176 known-invalid values); not weakened to
+  pass, since its job is to alert, not to silently coerce.
+- `grade` dropped from x (redundant with `sub_grade`'s first character);
+  `earliest_cr_line` converted to `credit_history_months`.
+- t₀ stays loan issuance (W01's decision), not application time (the
+  lecture's own Lending Club example) — `grade`/`int_rate` are known at
+  issuance.
+
+**Next**
+- W03 — Evaluation & leakage (waiting for the lecture). Revisit the
+  `mort_acc` time-split risk if W03's evaluation surfaces a problem.
+
+---
+
 ## 2026-11-13 — W02 kickoff: lecture review, data audit, work log
 
 **Did**

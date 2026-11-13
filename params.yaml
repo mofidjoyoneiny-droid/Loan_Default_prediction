@@ -44,33 +44,42 @@ validate:
     - pub_rec_bankruptcies
     - address
   max_missing_ratio: 0.10          # max allowed share of missing values per column
-  non_negative_cols:
-    - loan_amnt
-    - int_rate
-    - installment
-    - annual_inc
-    - dti
-    - open_acc
-    - pub_rec
-    - revol_bal
-    - revol_util
-    - total_acc
-    - mort_acc
-    - pub_rec_bankruptcies
-  ranges:                          # [min, max]
-    int_rate: [0, 100]
-    loan_amnt: [1, 100000]
-  allowed_values:
-    term: ["36 months", "60 months"]
-    grade: [A, B, C, D, E, F, G]
+  # Types, nullability, numeric ranges, allowed categories and row-level
+  # consistency rules are the data CONTRACT (W02, P2): src/schema.py
+  # (Pandera). The contract is code on purpose — that is the lecture's own
+  # point (slide 11, "the contract as code") — so it is the one exception to
+  # "settings live in params.yaml, not in code".
+
+split:
+  cutoff_quantile: 0.80            # time-ordered split on issue_d: oldest 80% train, newest 20% test
+  split_ids_path: data/processed/split_ids.csv       # row-level, regenerable -> not committed
+  summary_path: reports/split_summary.json           # small, committed
+
+label_audit:
+  cv_folds: 5
+  flagged_path: data/processed/label_issues.csv      # row-level, regenerable -> not committed
+  summary_path: reports/label_audit_summary.json     # small, committed
+  max_flagged_ratio: 0.08          # gate: pipeline alerts if more than this share is flagged
 
 features:
   output_dir: data/processed
-  # to be completed in upcoming lectures
+  # P5 mechanisms (see WORKLOG.md 2026-11-13 audit and specs/W02.md
+  # decisions log). Columns not listed here (loan_amnt, int_rate,
+  # installment, open_acc, pub_rec, total_acc, credit_history_months,
+  # term_months) have zero missing values and are scaled only.
+  median_cols: [dti, revol_util, pub_rec_bankruptcies]          # near-MCAR once the contract's invalid values are coerced to NaN
+  median_indicator_cols: [mort_acc, emp_length_years]           # MAR/MNAR: missingness itself is informative, keep a flag
+  log1p_cols: [annual_inc, revol_bal]                           # right-skewed money amounts
+  onehot_cols: [home_ownership, verification_status, purpose, initial_list_status, application_type, sub_grade]
+  # grade is dropped (redundant with sub_grade's first character).
+  # Dropped from x entirely — leakage / PII / not usable as-is / not known before t0:
+  forbidden_cols: [loan_status, address, emp_title, title, issue_d, grade, earliest_cr_line, emp_length, term]
 
 train:
   model_dir: models
-  # to be completed in upcoming lectures
+  model_path: models/model.joblib
+  # Baseline only (not tuned — HPO is W06): logistic regression, class_weight=balanced
+  # because the target is imbalanced (80/20, see CLAUDE.md).
 
 evaluate:
   metrics_path: reports/metrics.json

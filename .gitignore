@@ -4,6 +4,12 @@ data/*
 *.csv
 *.zip
 *.parquet
+# ...except small, hand-curated deliverables that live in reports/
+# (split_ids.csv and label_issues.csv are row-level, regenerable from the
+# data + params.yaml, and live in data/processed/ instead — summaries of
+# them are committed as reports/split_summary.json and
+# reports/label_audit_summary.json)
+!reports/inventory.csv
 
 # Training outputs
 models/

@@ -1,5 +1,5 @@
 {
-  "passed": true,
+  "passed": false,
   "checks": [
     {
       "rule": "min_rows",
@@ -43,24 +43,20 @@
       }
     },
     {
-      "rule": "non_negative",
-      "passed": true,
+      "rule": "data_contract",
+      "passed": false,
       "details": {
-        "violations": {}
+        "annual_inc / greater_than(0)": 1,
+        "dti / in_range(0, 100)": 8,
+        "revol_util / in_range(0, 100)": 1167
       }
     },
     {
-      "rule": "value_ranges",
+      "rule": "installment_consistency",
       "passed": true,
       "details": {
-        "violations": {}
-      }
-    },
-    {
-      "rule": "allowed_values",
-      "passed": true,
-      "details": {
-        "violations": {}
+        "mismatched_rows": 1604,
+        "info_only": true
       }
     }
   ]

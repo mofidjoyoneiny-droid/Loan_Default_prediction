@@ -10,3 +10,5 @@ dvc
 fastapi
 uvicorn
 pytest
+pandera          # W02 — data contract (src/schema.py)
+cleanlab         # W02 — label audit (src/label_audit.py)

@@ -19,25 +19,36 @@ Run everything from the repo root (modules use `from src...` imports, so always 
 ```bash
 pip install -r requirements.txt
 python -m src.ingest                 # download data into data/raw (skips if present)
-python -X utf8 -m src.validate       # run validation rules -> reports/validation_report.json, exits non-zero on failure
+python -X utf8 -m src.validate       # Pandera contract + rules -> reports/validation_report.json, exits non-zero on failure
+python -X utf8 -m src.split          # time-ordered split -> data/processed/split_ids.csv, reports/split_summary.json
+python -X utf8 -m src.label_audit    # cleanlab confident learning -> data/processed/label_issues.csv, reports/label_audit_summary.json
+python -X utf8 -m src.features       # build x, y -> data/processed/{X,y}.csv
+python -X utf8 -m src.train          # fit the baseline Pipeline -> models/model.joblib
 pytest tests                         # all unit tests
 pytest tests/test_validate.py::test_good_data_passes   # single test
-dvc repro                            # full pipeline (stages after validate still raise NotImplementedError)
+dvc repro                            # full pipeline — currently stops at `validate` by design (see dvc.yaml's note
+                                      # and specs/W02.md); run the modules above directly in the meantime
 ```
 
 ## Architecture
 
 - **`params.yaml` is the single source of configuration.** Code reads it through `src.utils.load_params()`; paths in it are relative to `src.utils.ROOT`. New settings go here, not as constants in code. Each `dvc.yaml` stage declares the `params.yaml` section it depends on.
-- **Pipeline** (`dvc.yaml`): `ingest → validate → features → train → evaluate`, one module per stage in `src/`, each with a `main()`. `ingest` and `validate` are implemented; `features`, `train`, `evaluate`, `src/serve/` (FastAPI `/predict`, `/explain` + Dockerfile) and `monitoring/drift.py` are skeletons to be filled lecture by lecture. When a stage is implemented, update the "Pipeline Status" table in README.
-- **Validation is config-driven:** `src/validate.run_checks(df, params)` returns a list of `{rule, passed, details}`; thresholds/allowed values live under `validate:` in `params.yaml`. A new rule needs code in `run_checks`, config in `params.yaml`, and a failing-case test in `tests/test_validate.py` (tests build a tiny synthetic DataFrame, no download).
+- **Pipeline** (`dvc.yaml`): `ingest → validate → split → label_audit → features → train → evaluate`, one module per stage in `src/`, each with a `main()`. `ingest`, `validate`, `split`, `label_audit`, `features` (baseline) and `train` (baseline) are implemented; `evaluate`, `src/serve/` (FastAPI `/predict`, `/explain` + Dockerfile) and `monitoring/drift.py` are skeletons to be filled lecture by lecture. When a stage is implemented, update the "Pipeline Status" table in README.
+- **Validation is config-driven, except the contract itself:** `src/validate.run_checks(df, params)` returns a list of `{rule, passed, details}`; dataset-level thresholds (row count, expected columns, missing-value ratio) live under `validate:` in `params.yaml`. Types/ranges/categories/row-consistency are a Pandera `DataFrameSchema` in `src/schema.py` (`RAW_SCHEMA`), run via `validate_contract(df)` — deliberately code, not YAML (the lecture's own point: "the contract as code"). A new dataset-level rule needs code in `run_checks` + config in `params.yaml`; a new contract rule is added to `RAW_SCHEMA` directly. Either way, add a failing-case test in `tests/test_validate.py` or `tests/test_schema.py` (tests build a tiny synthetic DataFrame, no download).
+- **`validate` currently fails by design** on the real data: the contract correctly flags 1,176 known-invalid values (`dti` sentinel, `revol_util` > 100%, one `annual_inc` ≤ 0). `src/features.py` coerces exactly these to `NaN` and imputes them (P5); `validate`'s job is only to alert, not to fix. `dvc repro` therefore stops at `validate` until a quarantine/accept workflow exists (W12) — run each stage's module directly until then.
+- **`src/features.build_features`** selects `x` by an **allow-list** (`params.yaml`'s `features:` lists), not a drop-list — the safest way to guarantee `address` (target leak, see DATASHEET.md) or any other forbidden column can never reach a model. `build_preprocessor` returns the single `ColumnTransformer` (imputation + encoding + scaling) that `src/train.py` wraps in one `Pipeline` with the classifier (P6 — one definition, training and serving).
+- **`src/split.time_split`** splits by time on `issue_d` (no borrower id exists, so the lecture's group split is impossible). **`src/label_audit.audit_labels`** runs cleanlab confident learning; expect a high flagged ratio (~31%) because `loan_status` is a real outcome, not an annotator's opinion — most flags are hard-but-real cases, not label errors (see WORKLOG.md).
 - **Notebook ↔ src coupling:** on Colab the notebook `git clone`s this repo and imports `src`. So notebook cells that use new `src` code only work on Colab **after that code is pushed**. Keep logic in `src/`; the notebook calls it and explains results.
 - **Problem framing** (six-field statement) lives in README §1 and is mirrored in the notebook's W01 section; keep both in sync.
 
 ## Data facts that matter
 
-- 396,030 rows × 27 columns, no duplicates. Target `loan_status`: `Fully Paid` 80.4% / `Charged Off` 19.6% → positive class (y=1) is `Charged Off`. Accuracy is not a valid metric here (majority baseline = 0.804 accuracy, 0 recall).
-- **t₀ = loan issuance (`issue_d`)**. `issue_d` is for time-ordered splitting only, not a feature. Excluded from x: `loan_status`, raw `address` (PII), free-text `emp_title` and `title`.
-- `lending_club_info.csv` must be read with `encoding="latin-1"`. `term` values have a leading space (`" 36 months"`). Missing values are mainly in `mort_acc` (~9.5%), `emp_title`, `emp_length`.
+- 396,030 rows × 27 columns, no exact or near-duplicates. Target `loan_status`: `Fully Paid` 80.4% / `Charged Off` 19.6% → positive class (y=1) is `Charged Off`. Accuracy is not a valid metric here (majority baseline = 0.804 accuracy, 0 recall).
+- **t₀ = loan issuance (`issue_d`)**. `issue_d` is for time-ordered splitting only, not a feature. Excluded from x (`params.yaml`'s `features.forbidden_cols`): `loan_status`, raw `address`, free-text `emp_title`/`title`, `issue_d`, `grade` (redundant with `sub_grade`), `earliest_cr_line`/`emp_length`/`term` (used only to derive `credit_history_months`/`emp_length_years`/`term_months`).
+- **`address` leaks the target**: its zip code has only 10 synthetic values; 3 are 100% `Charged Off`, 3 are 0%. Never let it, or anything derived from it, into x — enforced structurally in `build_features`'s allow-list.
+- `lending_club_info.csv` must be read with `encoding="latin-1"`. `term` values have a leading space (`" 36 months"`).
+- Missing values and why (full audit in `WORKLOG.md`, 2026-11-13): `mort_acc` ~9.5% (100% missing before 2012, ~0% from 2013 — a collection-coverage change, awkward under the time split, open risk); `emp_length` ~4.6% (MNAR-ish: missing rows have lower income); `emp_title` ~5.8% (excluded from x anyway); `revol_util`/`pub_rec_bankruptcies`/`dti`/`annual_inc` near-MCAR once the contract's invalid values are coerced to NaN.
+- Invalid values the contract (`src/schema.py`) catches on this snapshot: `dti` sentinel `9999` (8 rows), `revol_util` > 100% (1,167 rows, max 892.3), `annual_inc` ≤ 0 (1 row). `installment` disagrees with the amortisation formula on 1,604 rows — logged as informational only, never coerced (it's the servicer's real figure).
 
 ## Environment gotchas (Windows machine)
 
@@ -65,14 +76,16 @@ Claude cannot read its own context-usage percentage; the user sees it (status li
   3. Hand the remaining work to a new session (`hand_off_to_session`), or tell the user to open a new session — the new session only needs this file.
 - **Keep context small:** never print whole DataFrames, the notebook JSON, or the full CSV; use `head`, `tail`, column subsets, and test scripts that print only summaries. Delegate large reads/searches to a subagent and keep only its conclusion.
 - Durable decisions (metrics, thresholds, excluded columns, user preferences) go in this file, not just in chat.
-- **Specs only for big lectures:** no general specs system. If one lecture's work will span more than one session (likely W05–W06, W10, W12), write `specs/WNN.md` (goal, requirements, out of scope, acceptance checks, task checklist, decisions log), keep its checklist updated, and mark it `done` when the lecture is finished.
+- **Specs only for big lectures:** no general specs system. If one lecture's work will span more than one session (W02 turned out to be one; likely also W05–W06, W10, W12), write `specs/WNN.md` (goal, requirements, out of scope, acceptance checks, task checklist, decisions log), keep its checklist updated, and mark it `done` when the lecture is finished.
 
 ## Current state
 
-_Last updated: W02 kickoff (2026-11-13). Full history in `WORKLOG.md`._
+_Last updated: W02 done (2026-11-13). Full history in `WORKLOG.md`; spec and decisions log in `specs/W02.md`._
 
 - **Done:** W01 — repo structure, Kaggle ingestion, 8 validation rules (+8 tests), six-field statement in README and notebook.
-- **In progress:** W02 — Data engineering. Lecture read; data audited against P1–P6 (findings in `WORKLOG.md`). User is proposing solutions; nothing implemented yet. CP1 deliverable: data inventory + Pandera schema + datasheet + `dvc.yaml` validate → split → train.
+- **Done:** W02 — Data engineering. All six problems addressed: `DATASHEET.md` + `reports/inventory.csv` (P1), Pandera contract `src/schema.py` (P2), time-ordered split `src/split.py` (P3), cleanlab audit `src/label_audit.py` (P4), mechanism-specific imputation in `src/features.py` (P5), single `Pipeline` in `src/train.py`, no feature store (P6). `dvc.yaml` runs `validate → split → label_audit → features → train` (not tuned). 22 passing tests (13 new this lecture). Notebook has a full W02 section (cells `W02.1`–`W02.6` + summary).
 - **Initial goal (from W01, to be revisited after baselines):** Recall ≥ 0.70 on `Charged Off` while rejecting ≤ 30% of good borrowers; must beat majority and `grade`-rule baselines.
-- **Critical data fact:** `address` zip code leaks the target (10 synthetic zips; 3 are 100% default, 3 are 0%). Never let `address` or anything derived from it into x.
-- **Open decisions:** t₀ = application vs. issuance (lecture example uses application); treatment of each P1–P6 finding.
+- **Critical data fact:** `address` zip code leaks the target (10 synthetic zips; 3 are 100% default, 3 are 0%). Never let `address` or anything derived from it into x — see "Data facts that matter" above.
+- **Decided:** t₀ stays loan issuance (not application time, despite the lecture's own example) — see `specs/W02.md` decisions log for why.
+- **Open risk carried forward:** `mort_acc`'s missingness tracks a 2012/2013 collection change, awkward under the time split (train is missing-heavy, test is not). Kept with median + indicator imputation; revisit if W03 evaluation shows it hurts.
+- **Next:** W03 — Evaluation & leakage (waiting for the lecture).

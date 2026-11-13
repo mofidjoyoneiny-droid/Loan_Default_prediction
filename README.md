@@ -29,6 +29,7 @@ Each week we take one lecture and apply its concepts directly to this project.
 - **Size:** 396,030 loans × 27 columns
 - **Target:** `loan_status` — 80.4% `Fully Paid`, 19.6% `Charged Off`
 - Data is **not stored in Git** (`data/` is in `.gitignore`); it is downloaded directly from Kaggle by `src/ingest.py`.
+- Full data-quality audit, sources and known biases: [DATASHEET.md](DATASHEET.md) and [reports/inventory.csv](reports/inventory.csv) (W02).
 
 ---
 
@@ -40,16 +41,21 @@ project/
 ├── src/
 │   ├── ingest.py         # loads one batch of data from Kaggle into data/raw
 │   ├── validate.py       # data validation rules
-│   ├── features.py       # computes x using only data available up to t0
+│   ├── schema.py         # the data contract (Pandera) — W02, P2
+│   ├── split.py          # time-ordered train/test split — W02, P3
+│   ├── label_audit.py    # cleanlab confident learning — W02, P4
+│   ├── features.py       # computes x using only data available up to t0; imputation — W02, P5/P6
 │   ├── train.py          # trains models, logs runs to MLflow
 │   ├── evaluate.py       # metrics, calibration, fairness
 │   └── serve/            # FastAPI app (/predict, /explain) + Dockerfile
 ├── monitoring/           # drift reports, retraining trigger
 ├── tests/                # unit tests run by CI
 ├── notebooks/            # project notebook, organised by lecture
-├── reports/              # weekly PDF reports + validation / evaluation outputs
-├── dvc.yaml              # pipeline: ingest → validate → features → train → evaluate
+├── reports/              # inventory, validation/split/label-audit summaries, weekly PDF reports
+├── specs/                # per-lecture specs for work spanning more than one session
+├── dvc.yaml              # pipeline: ingest → validate → split → label_audit → features → train → evaluate
 ├── params.yaml           # every setting lives here, not in code
+├── DATASHEET.md          # dataset datasheet (Gebru et al.) — W02, P1
 ├── WORKLOG.md            # dated log of every step, changed file and decision
 └── README.md             # six-field statement + how to reproduce
 ```
@@ -68,11 +74,18 @@ git clone https://github.com/mofidjoyoneiny-droid/Loan_Default_prediction.git
 cd Loan_Default_prediction
 pip install -r requirements.txt
 
-python -m src.ingest      # download data from Kaggle
-python -m src.validate    # run data validation rules
-pytest tests              # run unit tests
+python -m src.ingest           # download data from Kaggle
+python -X utf8 -m src.validate # run the Pandera data contract + validation rules
+python -X utf8 -m src.split    # time-ordered train/test split (no borrower id -> no group split)
+python -X utf8 -m src.label_audit  # cleanlab confident learning -> reports/label_audit_summary.json
+python -X utf8 -m src.features # build x, y (coerces contract-flagged invalid values to NaN)
+python -X utf8 -m src.train    # fit the baseline Pipeline on the train split -> models/model.joblib
+pytest tests                   # run unit tests
 
-dvc repro                 # run the full pipeline
+dvc repro                      # full pipeline (currently stops at `validate`: the contract
+                                # correctly flags known invalid values in this snapshot — see
+                                # dvc.yaml's note and specs/W02.md; run each stage above directly
+                                # until a quarantine/accept workflow exists, W12)
 ```
 
 ---
@@ -82,17 +95,20 @@ dvc repro                 # run the full pipeline
 | Week | Lecture | Applied to the project |
 |---|---|---|
 | W01 | The ML Project Lifecycle | Six-field problem statement, repository structure, data ingestion and validation |
+| W02 | Data Engineering for ML | Data inventory + datasheet (P1), Pandera data contract (P2), time-ordered split (P3), cleanlab label audit (P4), mechanism-specific imputation (P5), single sklearn Pipeline (P6) |
 
-Detailed, dated log of every step: [WORKLOG.md](WORKLOG.md).
+Detailed, dated log of every step: [WORKLOG.md](WORKLOG.md). Dataset documentation: [DATASHEET.md](DATASHEET.md), [reports/inventory.csv](reports/inventory.csv). W02 spec and decisions: [specs/W02.md](specs/W02.md).
 
 ## 6. Pipeline Status
 
 | Stage | Status |
 |---|---|
 | `ingest` | ✅ done |
-| `validate` | ✅ done (8 rules + unit tests) |
-| `features` | ⏳ upcoming lectures |
-| `train` | ⏳ upcoming lectures |
-| `evaluate` | ⏳ upcoming lectures |
-| `serve` | ⏳ upcoming lectures |
-| `monitoring` | ⏳ upcoming lectures |
+| `validate` | ✅ done (Pandera data contract, `src/schema.py` + 13 unit tests) |
+| `split` | ✅ done (time-ordered split on `issue_d`, `src/split.py`) |
+| `label_audit` | ✅ done (cleanlab confident learning, `src/label_audit.py`) |
+| `features` | ✅ baseline done (mechanism-specific imputation + single `ColumnTransformer`, `src/features.py`); feature selection/engineering may deepen in later lectures |
+| `train` | ✅ baseline done (one untuned `Pipeline`, `src/train.py`); hyperparameter tuning is W06 |
+| `evaluate` | ⏳ upcoming lectures (W03) |
+| `serve` | ⏳ upcoming lectures (W10) |
+| `monitoring` | ⏳ upcoming lectures (W11) |

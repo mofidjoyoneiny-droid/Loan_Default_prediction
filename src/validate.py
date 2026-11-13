@@ -12,6 +12,7 @@ import sys
 import pandas as pd
 
 from src.ingest import load_raw
+from src.schema import installment_mismatch_count, validate_contract
 from src.utils import ROOT, load_params
 
 
@@ -54,29 +55,21 @@ def run_checks(df: pd.DataFrame, params: dict) -> list[dict]:
     results.append(_check("max_missing_ratio", not too_many,
                           {"limit": cfg["max_missing_ratio"], "violations": too_many}))
 
-    # 6) numeric columns that must not be negative
-    negatives = {c: int((df[c] < 0).sum())
-                 for c in cfg["non_negative_cols"] if c in df.columns}
-    negatives = {c: n for c, n in negatives.items() if n > 0}
-    results.append(_check("non_negative", not negatives, {"violations": negatives}))
+    # 6) the data contract (W02, P2): types, nullability, categories, numeric
+    # ranges and row-level consistency — see src/schema.py. Invalid values are
+    # reported here, not dropped: src.features coerces them to NaN and lets
+    # the P5 imputer treat them as missing.
+    contract_ok, contract_failures = validate_contract(df)
+    results.append(_check("data_contract", contract_ok, contract_failures or {"status": "all checks passed"}))
 
-    # 7) values within a plausible range
-    out_of_range = {}
-    for col, (lo, hi) in cfg["ranges"].items():
-        if col in df.columns:
-            n = int(((df[col] < lo) | (df[col] > hi)).sum())
-            if n:
-                out_of_range[col] = n
-    results.append(_check("value_ranges", not out_of_range, {"violations": out_of_range}))
-
-    # 8) categorical columns contain only allowed values
-    bad_values = {}
-    for col, allowed in cfg["allowed_values"].items():
-        if col in df.columns:
-            extra = set(df[col].dropna().astype(str).str.strip()) - set(map(str, allowed))
-            if extra:
-                bad_values[col] = sorted(extra)
-    results.append(_check("allowed_values", not bad_values, {"violations": bad_values}))
+    # 7) informational only (does not fail the batch — see specs/W02.md):
+    # how many rows have an installment that disagrees with the standard
+    # amortisation formula. installment is the servicer's real figure, not
+    # something we recompute.
+    if {"int_rate", "term", "loan_amnt", "installment"} <= set(df.columns):
+        n_mismatch = installment_mismatch_count(df)
+        results.append(_check("installment_consistency", True,
+                              {"mismatched_rows": n_mismatch, "info_only": True}))
 
     return results
 

@@ -1,5 +1,10 @@
-# pipeline: ingest → validate → features → train → evaluate
+# pipeline: ingest → validate → split → label_audit → features → train → evaluate
 # Run: dvc repro
+# Note (2026-11-13): `validate` currently fails on real data by design — the
+# Pandera contract correctly flags known invalid values (dti, revol_util,
+# annual_inc; see WORKLOG.md). A full `dvc repro` therefore stops there until
+# a quarantine/accept workflow exists (W12). Until then, run each stage's
+# module directly (`python -m src.<stage>`) to exercise split/features/train.
 stages:
   ingest:
     cmd: python -m src.ingest
@@ -11,9 +16,10 @@ stages:
       - data/raw
 
   validate:
-    cmd: python -m src.validate
+    cmd: python -X utf8 -m src.validate
     deps:
       - src/validate.py
+      - src/schema.py
       - data/raw
     params:
       - validate
@@ -21,8 +27,33 @@ stages:
       - reports/validation_report.json:
           cache: false
 
+  split:
+    cmd: python -X utf8 -m src.split
+    deps:
+      - src/split.py
+      - data/raw
+    params:
+      - split
+    outs:
+      - data/processed/split_ids.csv
+      - reports/split_summary.json:
+          cache: false
+
+  label_audit:
+    cmd: python -X utf8 -m src.label_audit
+    deps:
+      - src/label_audit.py
+      - src/features.py
+      - data/raw
+    params:
+      - label_audit
+    outs:
+      - data/processed/label_issues.csv
+      - reports/label_audit_summary.json:
+          cache: false
+
   features:
-    cmd: python -m src.features
+    cmd: python -X utf8 -m src.features
     deps:
       - src/features.py
       - data/raw
@@ -33,12 +64,16 @@ stages:
       - data/processed
 
   train:
-    cmd: python -m src.train
+    cmd: python -X utf8 -m src.train
     deps:
       - src/train.py
-      - data/processed
+      - src/split.py
+      - src/features.py
+      - data/raw
     params:
       - train
+      - split
+      - features
     outs:
       - models
 
