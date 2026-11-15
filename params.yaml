@@ -83,4 +83,18 @@ train:
 
 evaluate:
   metrics_path: reports/metrics.json
-  # to be completed in upcoming lectures
+  slice_metrics_path: reports/slice_metrics.csv
+  test_eval_log_path: reports/test_eval_log.json   # accumulates across runs; committed directly, not a dvc output
+  # Slices chosen from domain knowledge, before looking at any result
+  # (W03 lecture rule). issue_year checks the score is stable across the
+  # test period itself (distribution-shift cause of over-optimism).
+  # Protected-attribute fairness slices are W08's job, not this lecture's.
+  slice_cols: [grade, home_ownership, purpose, verification_status, issue_year]
+  min_slice_n: 30            # below this, flag the slice's metric as low-confidence
+  bootstrap:
+    n_resamples: 1000
+    seed: 42
+  # Decision threshold is the sklearn default (0.5) — not tuned. W01: thresholds
+  # are tuned on a validation set, never the test set, and this project has no
+  # separate validation set yet. Threshold/cost tuning is W09's job.
+  threshold: 0.5

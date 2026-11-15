@@ -10,6 +10,7 @@ data/*
 # them are committed as reports/split_summary.json and
 # reports/label_audit_summary.json)
 !reports/inventory.csv
+!reports/slice_metrics.csv
 
 # Training outputs
 models/

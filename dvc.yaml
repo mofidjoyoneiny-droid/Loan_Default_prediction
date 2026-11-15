@@ -78,13 +78,24 @@ stages:
       - models
 
   evaluate:
-    cmd: python -m src.evaluate
+    cmd: python -X utf8 -m src.evaluate
     deps:
       - src/evaluate.py
+      - src/split.py
+      - src/features.py
       - models
-      - data/processed
+      - data/raw
     params:
       - evaluate
+      - split
+      - features
+      - train
     metrics:
       - reports/metrics.json:
           cache: false
+    outs:
+      - reports/slice_metrics.csv:
+          cache: false
+    # reports/test_eval_log.json is NOT declared here: it accumulates across
+    # runs (an audit trail), so it must not be overwritten by dvc on repro.
+    # It is committed to git directly — see specs/W03.md.

@@ -1,7 +1,7 @@
 {
   "rows": 396030,
-  "flagged": 122831,
-  "flagged_ratio": 0.3102,
+  "flagged": 122760,
+  "flagged_ratio": 0.31,
   "max_flagged_ratio": 0.08,
   "gate_passed": false,
   "note": "Most flags are expected, surprising-but-real outcomes (e.g. a low-risk grade-A loan that defaulted), not label errors \u2014 loan_status is a recorded outcome, not an annotator's opinion. See specs/W02.md.",

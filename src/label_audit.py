@@ -16,6 +16,13 @@ typical annotation-noise rate, because most "flags" here are genuinely hard,
 surprising outcomes (e.g. a low-risk grade-A loan that still defaulted) —
 not labeling mistakes. See WORKLOG.md and specs/W02.md.
 
+Contamination fix (W03, specs/W03.md): the preprocessor used to be fit on
+the *whole* dataset before cross_val_predict, so the imputer/scaler/encoder
+saw every row — including the ones later held out by the time split —
+before any fold was scored. It is now fit INSIDE a single Pipeline passed
+to cross_val_predict, so every fold refits its own preprocessor on that
+fold's training rows only (lecture slides 11-12).
+
 Run from the project root:
     python -X utf8 -m src.label_audit
 """
@@ -25,6 +32,7 @@ import numpy as np
 from cleanlab.filter import find_label_issues
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import cross_val_predict
+from sklearn.pipeline import Pipeline
 
 from src.features import build_features, build_preprocessor
 from src.ingest import load_raw
@@ -33,13 +41,16 @@ from src.utils import ROOT, load_params
 
 def audit_labels(df, params: dict) -> tuple[np.ndarray, np.ndarray]:
     """Return (ranked_flagged_indices, pred_probs) using out-of-sample
-    predictions from an untuned baseline classifier."""
+    predictions from an untuned baseline classifier. The preprocessor is
+    refit inside every CV fold (no contamination — see module docstring)."""
     cfg = params["label_audit"]
     X, y = build_features(df, params)
-    Xt = build_preprocessor(params).fit_transform(X)
 
-    clf = LogisticRegression(max_iter=1000, class_weight="balanced")
-    pred_probs = cross_val_predict(clf, Xt, y, cv=cfg["cv_folds"], method="predict_proba", n_jobs=-1)
+    pipe = Pipeline([
+        ("pre", build_preprocessor(params)),
+        ("clf", LogisticRegression(max_iter=1000, class_weight="balanced")),
+    ])
+    pred_probs = cross_val_predict(pipe, X, y, cv=cfg["cv_folds"], method="predict_proba", n_jobs=-1)
 
     flagged = find_label_issues(labels=y.to_numpy(), pred_probs=pred_probs,
                                  return_indices_ranked_by="self_confidence")

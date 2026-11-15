@@ -1,0 +1,30 @@
+{
+  "test_rows": 78417,
+  "threshold": 0.5,
+  "threshold_note": "sklearn default, not tuned \u2014 no separate validation set yet (W09)",
+  "metrics": {
+    "recall": 0.7905705934680392,
+    "precision": 0.290402390066287,
+    "pr_auc": 0.38095859194057313,
+    "roc_auc": 0.7191885469624857
+  },
+  "metrics_95ci_bootstrap": {
+    "recall": [
+      0.7842,
+      0.7971
+    ],
+    "precision": [
+      0.2863,
+      0.2946
+    ],
+    "pr_auc": [
+      0.3732,
+      0.3886
+    ],
+    "roc_auc": [
+      0.7149,
+      0.7235
+    ]
+  },
+  "distinct_models_scored_against_this_test_set": 1
+}

@@ -46,12 +46,12 @@ project/
 │   ├── label_audit.py    # cleanlab confident learning — W02, P4
 │   ├── features.py       # computes x using only data available up to t0; imputation — W02, P5/P6
 │   ├── train.py          # trains models, logs runs to MLflow
-│   ├── evaluate.py       # metrics, calibration, fairness
+│   ├── evaluate.py       # recall/precision/PR-AUC/ROC-AUC + bootstrap CIs + slices — W03
 │   └── serve/            # FastAPI app (/predict, /explain) + Dockerfile
 ├── monitoring/           # drift reports, retraining trigger
 ├── tests/                # unit tests run by CI
 ├── notebooks/            # project notebook, organised by lecture
-├── reports/              # inventory, validation/split/label-audit summaries, weekly PDF reports
+├── reports/              # inventory, metrics, slice/validation/split/label-audit summaries, test-eval log
 ├── specs/                # per-lecture specs for work spanning more than one session
 ├── dvc.yaml              # pipeline: ingest → validate → split → label_audit → features → train → evaluate
 ├── params.yaml           # every setting lives here, not in code
@@ -80,6 +80,7 @@ python -X utf8 -m src.split    # time-ordered train/test split (no borrower id -
 python -X utf8 -m src.label_audit  # cleanlab confident learning -> reports/label_audit_summary.json
 python -X utf8 -m src.features # build x, y (coerces contract-flagged invalid values to NaN)
 python -X utf8 -m src.train    # fit the baseline Pipeline on the train split -> models/model.joblib
+python -X utf8 -m src.evaluate # score the frozen model on the test split ONCE -> reports/metrics.json, reports/slice_metrics.csv
 pytest tests                   # run unit tests
 
 dvc repro                      # full pipeline (currently stops at `validate`: the contract
@@ -96,8 +97,9 @@ dvc repro                      # full pipeline (currently stops at `validate`: t
 |---|---|---|
 | W01 | The ML Project Lifecycle | Six-field problem statement, repository structure, data ingestion and validation |
 | W02 | Data Engineering for ML | Data inventory + datasheet (P1), Pandera data contract (P2), time-ordered split (P3), cleanlab label audit (P4), mechanism-specific imputation (P5), single sklearn Pipeline (P6) |
+| W03 | Evaluation & Leakage | Target-leakage investigation (kept 6 ambiguous columns, evidence-based), fixed a contamination bug in the label audit, confirmed temporal/group/encoding leakage already handled, first honest test-set evaluation with bootstrap CIs and slice metrics |
 
-Detailed, dated log of every step: [WORKLOG.md](WORKLOG.md). Dataset documentation: [DATASHEET.md](DATASHEET.md), [reports/inventory.csv](reports/inventory.csv). W02 spec and decisions: [specs/W02.md](specs/W02.md).
+Detailed, dated log of every step: [WORKLOG.md](WORKLOG.md). Dataset documentation: [DATASHEET.md](DATASHEET.md), [reports/inventory.csv](reports/inventory.csv). Specs and decisions: [specs/W02.md](specs/W02.md), [specs/W03.md](specs/W03.md).
 
 ## 6. Pipeline Status
 
@@ -109,6 +111,6 @@ Detailed, dated log of every step: [WORKLOG.md](WORKLOG.md). Dataset documentati
 | `label_audit` | ✅ done (cleanlab confident learning, `src/label_audit.py`) |
 | `features` | ✅ baseline done (mechanism-specific imputation + single `ColumnTransformer`, `src/features.py`); feature selection/engineering may deepen in later lectures |
 | `train` | ✅ baseline done (one untuned `Pipeline`, `src/train.py`); hyperparameter tuning is W06 |
-| `evaluate` | ⏳ upcoming lectures (W03) |
+| `evaluate` | ✅ baseline done (recall/precision/PR-AUC/ROC-AUC + bootstrap CIs + slice metrics, `src/evaluate.py`); threshold/cost tuning is W09 |
 | `serve` | ⏳ upcoming lectures (W10) |
 | `monitoring` | ⏳ upcoming lectures (W11) |

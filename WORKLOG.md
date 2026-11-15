@@ -12,6 +12,100 @@ Each entry lists:
 
 ---
 
+## 2026-11-16 — W03: leakage audit, contamination fix, first honest evaluation
+
+**Did**
+- Read lecture W03 (*Evaluation & Leakage*, 35 slides: five leakage
+  mechanisms, four causes of over-optimism, slice evaluation). Mapped each
+  mechanism to the project; user asked for problems first (same W02
+  workflow), proposed deleting the suspect columns for the target-leakage
+  risk, then delegated the slice-evaluation design to lecture + judgment.
+  Full checklist and results: `specs/W03.md`.
+- **Target leakage:** audited every column against t0 = `issue_d`; the
+  dataset already excludes post-origination fields. Flagged one residual
+  risk: `open_acc`/`total_acc`/`revol_bal`/`revol_util`/`pub_rec`/
+  `pub_rec_bankruptcies` are described only as "currently in the borrower's
+  credit file" (ambiguous timing, no credit-pull-date column). Before
+  applying the user's proposed fix (delete them), tested it: if these were
+  a later, shared snapshot, older loans should show *higher* values (more
+  years to accumulate) — the real data shows the opposite (`open_acc`
+  9.19→12.00, `total_acc` 18.90→26.38 from 2007 to 2016), consistent with
+  origination-time capture. A web search found the general leakage risk on
+  this dataset family is well known, but nothing specific against these
+  columns. Presented the evidence; user agreed to keep all six columns.
+  Documented in `DATASHEET.md` §Leakage check.
+- **Contamination (real bug found):** `src/label_audit.py` fit
+  `build_preprocessor` on the whole dataset (`fit_transform(X)`) *before*
+  `cross_val_predict`, so the imputer/scaler/encoder saw test-period rows
+  before any fold was scored — exactly the lecture's slide 11-12 mistake.
+  Fixed by wrapping the preprocessor and classifier in one `Pipeline`
+  passed to `cross_val_predict`. Re-ran on real data: 122,760/396,030
+  flagged (31.0%) vs. 122,831 (31.0%) before — negligible change, as
+  expected (the fix is about correctness, not this particular number).
+  `src/train.py` never had this bug (it already builds features from the
+  train split only, then fits one Pipeline).
+- **Temporal / group / encoding leakage:** audited, all already handled by
+  W02 (`src/split.py`'s time split; no borrower id; `OneHotEncoder` only,
+  no target encoding anywhere). No code changes — documented as
+  cross-references in `specs/W03.md` and the notebook.
+- **First honest evaluation — new `src/evaluate.py`:** loads the test
+  split via `src.split.time_split` (same split as training), scores the
+  frozen `models/model.joblib` exactly once, reports recall / precision /
+  PR-AUC / ROC-AUC with bootstrap 95% CIs (1,000 resamples), and per-slice
+  metrics for `grade`, `home_ownership`, `purpose`, `verification_status`,
+  `issue_year` (chosen from domain knowledge before looking at any result,
+  per the lecture's own rule), each with `n`/`n_pos` and a `small_n` flag.
+  Threshold is the sklearn default 0.5 (not tuned — no validation set yet,
+  W09). Every run appends `reports/test_eval_log.json` (timestamp + a hash
+  of `model.joblib`) and reports how many *distinct* model versions have
+  ever been scored against the test set — the infrastructure for enforcing
+  the "golden rule" (W03 slide 27) going forward.
+- Ran it on real data: recall 0.791 [0.784, 0.797], precision 0.290
+  [0.286, 0.295], PR-AUC 0.381, ROC-AUC 0.719 — recall beats the W01 goal
+  (≥ 0.70) at face value. **Slice finding:** recall collapses to 0.02 for
+  grade A and saturates near 1.0 for grades E–G; the model is mostly
+  re-deriving Lending Club's own risk grade rather than adding independent
+  signal. `issue_year` slices (2015 vs. 2016) are close (0.80 vs. 0.77), so
+  the test period itself looks stable — no obvious distribution-shift
+  symptom found there.
+- 7 new tests (`tests/test_evaluate.py`, `tests/test_label_audit.py`); 29
+  total, all passing.
+- Notebook: added a `# W03 — Evaluation & Leakage` section (cells
+  `W03.1`–`W03.5` + summary), TOC updated to ✅.
+- Updated README (Lecture Log, Pipeline Status, Repository Structure, How
+  to Reproduce), `CLAUDE.md` (Commands, Architecture, Data facts that
+  matter, Current state), `DATASHEET.md`.
+
+**Files**
+- Added: `src/evaluate.py`, `specs/W03.md`, `tests/test_evaluate.py`,
+  `tests/test_label_audit.py`.
+- Changed: `src/label_audit.py` (contamination fix), `params.yaml`,
+  `dvc.yaml`, `DATASHEET.md`, `notebooks/Loan_Default_Prediction.ipynb`,
+  `README.md`, `CLAUDE.md`.
+
+**Decisions**
+- Kept `open_acc`/`total_acc`/`revol_bal`/`revol_util`/`pub_rec`/
+  `pub_rec_bankruptcies` as features — tested the leakage hypothesis
+  empirically before accepting the user's proposed deletion, found no
+  supporting evidence, and the user agreed once shown the trend.
+- Evaluation threshold is 0.5 (sklearn default), explicitly labelled as
+  not tuned, since the project has no separate validation set yet;
+  threshold/cost tuning is W09's job, not this lecture's.
+- `reports/test_eval_log.json` is committed to git directly, not declared
+  as a `dvc.yaml` output, because it must accumulate across runs rather
+  than be overwritten on `dvc repro`.
+- Slice columns (`grade`, `home_ownership`, `purpose`,
+  `verification_status`, `issue_year`) are operational/diagnostic slices
+  for this lecture, not a fairness audit on protected attributes — that is
+  explicitly W08's job.
+
+**Next**
+- W04 — Reproducible workflows (waiting for the lecture). Carry forward
+  the grade-driven-recall finding for W07 (explainability) / W09
+  (calibration); keep watching the `mort_acc` time-split risk from W02.
+
+---
+
 ## 2026-11-13 — W02 implementation: all six problems fixed, CP1 done
 
 **Did**

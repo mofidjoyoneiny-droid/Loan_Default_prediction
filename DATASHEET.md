@@ -56,6 +56,34 @@ Communications of the ACM, 64(12). Sources are listed in detail in
   downstream in `src/schema.py` / `src/features.py`, and is itself recorded
   in `reports/validation_report.json`.
 
+## Leakage check (W03)
+
+Six columns — `open_acc`, `total_acc`, `revol_bal`, `revol_util`, `pub_rec`,
+`pub_rec_bankruptcies` — are described only as values "currently in the
+borrower's credit file", with no explicit "at application" wording and no
+credit-pull-date column to check against directly. This matches the W03
+lecture's own warning example almost exactly (a feature computed from a
+later export date, that looks like a normal credit-file field).
+
+**Investigated, not assumed.** If these were snapshotted at one fixed later
+export date (rather than at loan origination), older loans would have had
+more years to accumulate additional accounts, so they should show *higher*
+`open_acc`/`total_acc` than newer loans. The real data shows the opposite:
+
+| issue year | `open_acc` | `total_acc` |
+|---|---|---|
+| 2007 | 9.19 | 18.90 |
+| 2012 | 10.60 | 23.49 |
+| 2016 | **12.00** | **26.38** |
+
+Newer loans have higher values, consistent with a secular credit-market
+trend captured at origination — not with a later, shared export date. A web
+search found other practitioners treat this dataset family's leakage risk
+seriously in general, but nothing specifically condemning these six
+columns. **Decision: keep all six columns as features** (specs/W03.md has
+the full reasoning); revisit if later explainability work (W07) shows
+suspicious behaviour.
+
 ## Uses
 
 - Suitable for: predicting default risk among loans **similar to ones
