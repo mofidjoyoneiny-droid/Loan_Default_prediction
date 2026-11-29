@@ -1,7 +1,9 @@
 {
   "cutoff_date": "2015-05-01",
   "cutoff_quantile": 0.8,
-  "train_rows": 317613,
+  "validation_quantile": 0.7,
+  "train_rows": 285383,
+  "validation_rows": 32230,
   "test_rows": 78417,
   "overlap": 0,
   "split_ids_path": "data/processed/split_ids.csv"

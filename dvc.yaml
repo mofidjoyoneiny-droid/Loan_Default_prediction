@@ -1,10 +1,11 @@
-# pipeline: ingest → validate → split → label_audit → features → train → evaluate
-# Run: dvc repro
-# Note (2026-11-13): `validate` currently fails on real data by design — the
-# Pandera contract correctly flags known invalid values (dti, revol_util,
-# annual_inc; see WORKLOG.md). A full `dvc repro` therefore stops there until
-# a quarantine/accept workflow exists (W12). Until then, run each stage's
-# module directly (`python -m src.<stage>`) to exercise split/features/train.
+# pipeline: ingest → validate → split → label_audit → features → train
+#           → multiseed → gate → evaluate
+# Run (inside the project Docker image, which sets PYTHONHASHSEED): make repro
+# W04: the full pipeline runs end to end. `validate` accepts the known,
+# already-handled contract failures listed in params.yaml
+# (validate.accepted_contract_failures) and still fails on anything new.
+# `gate` stops the pipeline (exit 1) if the candidate is worse than
+# production beyond eps, so a rejected model is never scored on test.
 stages:
   ingest:
     cmd: python -m src.ingest
@@ -69,13 +70,54 @@ stages:
       - src/train.py
       - src/split.py
       - src/features.py
+      - src/seed.py
+      - src/run_id.py
       - data/raw
     params:
+      - base
       - train
       - split
       - features
     outs:
       - models
+    metrics:
+      - reports/train_check.json:
+          cache: false
+
+  multiseed:
+    cmd: python -X utf8 -m src.evaluate --multiseed
+    deps:
+      - src/evaluate.py
+      - src/train.py
+      - src/tolerance.py
+      - src/tracking.py
+      - src/split.py
+      - src/features.py
+      - data/raw
+    params:
+      - seeds
+      - tolerance
+      - train
+      - split
+      - features
+      - evaluate.threshold
+    metrics:
+      - reports/multiseed_metrics.json:
+          cache: false
+
+  gate:
+    cmd: python -X utf8 -m src.gate
+    deps:
+      - src/gate.py
+      - reports/multiseed_metrics.json
+    params:
+      - gate
+      - tolerance
+    outs:
+      - reports/gate_decision.json:
+          cache: false
+    # reports/production.json is read but NOT declared: it is changed only on
+    # purpose, by `python -X utf8 -m src.gate --promote`, and committed.
 
   evaluate:
     cmd: python -X utf8 -m src.evaluate
@@ -85,6 +127,7 @@ stages:
       - src/features.py
       - models
       - data/raw
+      - reports/gate_decision.json
     params:
       - evaluate
       - split

@@ -42,18 +42,30 @@ project/
 │   ├── ingest.py         # loads one batch of data from Kaggle into data/raw
 │   ├── validate.py       # data validation rules
 │   ├── schema.py         # the data contract (Pandera) — W02, P2
-│   ├── split.py          # time-ordered train/test split — W02, P3
+│   ├── split.py          # time-ordered train/validation/test split — W02 P3, W04
 │   ├── label_audit.py    # cleanlab confident learning — W02, P4
 │   ├── features.py       # computes x using only data available up to t0; imputation — W02, P5/P6
-│   ├── train.py          # trains models, logs runs to MLflow
-│   ├── evaluate.py       # recall/precision/PR-AUC/ROC-AUC + bootstrap CIs + slices — W03
+│   ├── train.py          # fits the baseline Pipeline + bitwise repeatability check — W04
+│   ├── evaluate.py       # test: metrics + CIs + slices (W03); validation: multi-seed report (W04)
+│   ├── seed.py           # seeds every RNG; checks PYTHONHASHSEED — W04
+│   ├── tolerance.py      # mean ± std over seeds, comparisons within eps — W04
+│   ├── run_id.py         # Run ID = code · data · params · environment hashes — W04
+│   ├── tracking.py       # logs every run (params, metrics, artifacts, Run ID) to MLflow — W04
+│   ├── gate.py           # candidate vs production decision, within eps — W04
+│   ├── utils.py          # params loader, hashing, JSON helpers
 │   └── serve/            # FastAPI app (/predict, /explain) + Dockerfile
 ├── monitoring/           # drift reports, retraining trigger
 ├── tests/                # unit tests run by CI
+├── scripts/              # repro.sh, diagnose.sh, setup_dvc.sh, run.ps1 (Windows host) — W04
+├── .github/workflows/    # CI (image build + tests) and CT (pipeline + gate) — W04
 ├── notebooks/            # project notebook, organised by lecture
 ├── reports/              # inventory, metrics, slice/validation/split/label-audit summaries, test-eval log
 ├── specs/                # per-lecture specs for work spanning more than one session
-├── dvc.yaml              # pipeline: ingest → validate → split → label_audit → features → train → evaluate
+├── dvc.yaml              # pipeline: ingest → validate → split → label_audit → features → train → multiseed → gate → evaluate
+├── Dockerfile            # the declared environment (Python 3.12, hashed lock file, PYTHONHASHSEED) — W04
+├── Makefile              # one-command entry points (test, repro, diagnose, promote, docker-*) — W04
+├── requirements.txt      # direct dependencies (input to the lock)
+├── requirements.lock     # every package pinned with hashes, Python 3.12 Linux — W04
 ├── params.yaml           # every setting lives here, not in code
 ├── DATASHEET.md          # dataset datasheet (Gebru et al.) — W02, P1
 ├── WORKLOG.md            # dated log of every step, changed file and decision
@@ -68,26 +80,40 @@ project/
 1. Click **Open in Colab** above.
 2. `Runtime → Run all`. The notebook clones this repository and downloads the data from Kaggle automatically.
 
-### Locally
+### With Docker (the declared environment, W04)
+The reference environment is the project image (Python 3.12 + `requirements.lock`). Results are
+reproducible bitwise inside it; outside it they are only expected to agree within the tolerance ε
+in `params.yaml`.
+```powershell
+.\scripts\run.ps1 test        # build the image, run the unit tests inside it
+.\scripts\run.ps1 repro       # whole pipeline inside the image, outputs written to this folder
+.\scripts\run.ps1 diagnose    # environment / data / code fingerprint (compare two machines)
+```
+On Linux/macOS (or in CI) the same targets are `make docker-test`, `make docker-repro`, `make diagnose`.
+Every result carries a **Run ID** (`git commit · data md5 · params hash · environment hash`),
+saved in the reports and logged with MLflow (`mlflow ui --backend-store-uri sqlite:///mlflow.db`).
+
+### Locally, stage by stage
 ```bash
 git clone https://github.com/mofidjoyoneiny-droid/Loan_Default_prediction.git
 cd Loan_Default_prediction
-pip install -r requirements.txt
+pip install -r requirements.txt   # loose versions; the exact ones are in requirements.lock
 
-python -m src.ingest           # download data from Kaggle
-python -X utf8 -m src.validate # run the Pandera data contract + validation rules
-python -X utf8 -m src.split    # time-ordered train/test split (no borrower id -> no group split)
-python -X utf8 -m src.label_audit  # cleanlab confident learning -> reports/label_audit_summary.json
-python -X utf8 -m src.features # build x, y (coerces contract-flagged invalid values to NaN)
-python -X utf8 -m src.train    # fit the baseline Pipeline on the train split -> models/model.joblib
-python -X utf8 -m src.evaluate # score the frozen model on the test split ONCE -> reports/metrics.json, reports/slice_metrics.csv
-pytest tests                   # run unit tests
+python -m src.ingest                       # download data from Kaggle
+python -X utf8 -m src.validate             # Pandera contract + rules (known, handled issues accepted via params.yaml)
+python -X utf8 -m src.split                # time-ordered train / validation / test split
+python -X utf8 -m src.label_audit          # cleanlab confident learning -> reports/label_audit_summary.json
+python -X utf8 -m src.features             # build x, y (coerces contract-flagged invalid values to NaN)
+python -X utf8 -m src.train                # fit on train + bitwise check -> models/model.joblib, reports/train_check.json
+python -X utf8 -m src.evaluate --multiseed # 5 seeds on VALIDATION -> reports/multiseed_metrics.json
+python -X utf8 -m src.gate                 # candidate vs production within eps -> reports/gate_decision.json
+python -X utf8 -m src.evaluate             # score the model on the TEST split once -> reports/metrics.json
+pytest tests                               # unit tests
 
-dvc repro                      # full pipeline (currently stops at `validate`: the contract
-                                # correctly flags known invalid values in this snapshot — see
-                                # dvc.yaml's note and specs/W02.md; run each stage above directly
-                                # until a quarantine/accept workflow exists, W12)
+dvc repro                                  # the whole pipeline with one command (W04)
 ```
+Set `PYTHONHASHSEED=42` before starting Python for a fully reproducible local run (the image and
+Makefile do this for you).
 
 ---
 
@@ -98,6 +124,7 @@ dvc repro                      # full pipeline (currently stops at `validate`: t
 | W01 | The ML Project Lifecycle | Six-field problem statement, repository structure, data ingestion and validation |
 | W02 | Data Engineering for ML | Data inventory + datasheet (P1), Pandera data contract (P2), time-ordered split (P3), cleanlab label audit (P4), mechanism-specific imputation (P5), single sklearn Pipeline (P6) |
 | W03 | Evaluation & Leakage | Target-leakage investigation (kept 6 ambiguous columns, evidence-based), fixed a contamination bug in the label audit, confirmed temporal/group/encoding leakage already handled, first honest test-set evaluation with bootstrap CIs and slice metrics |
+| W04 | Reproducible Workflows | Docker image + hashed lock file (Python 3.12), time-ordered validation split, `dvc repro` runs end to end (accepted known contract issues), seeds + PYTHONHASHSEED, bitwise repeatability check, 5-seed validation report with ε fixed in advance, Run ID, MLflow tracking, production gate, Makefile/scripts, GitHub Actions CI + CT |
 
 Detailed, dated log of every step: [WORKLOG.md](WORKLOG.md). Dataset documentation: [DATASHEET.md](DATASHEET.md), [reports/inventory.csv](reports/inventory.csv). Specs and decisions: [specs/W02.md](specs/W02.md), [specs/W03.md](specs/W03.md).
 
@@ -107,10 +134,12 @@ Detailed, dated log of every step: [WORKLOG.md](WORKLOG.md). Dataset documentati
 |---|---|
 | `ingest` | ✅ done |
 | `validate` | ✅ done (Pandera data contract, `src/schema.py` + 13 unit tests) |
-| `split` | ✅ done (time-ordered split on `issue_d`, `src/split.py`) |
+| `split` | ✅ done (time-ordered train/validation/test split on `issue_d`, `src/split.py`) |
 | `label_audit` | ✅ done (cleanlab confident learning, `src/label_audit.py`) |
 | `features` | ✅ baseline done (mechanism-specific imputation + single `ColumnTransformer`, `src/features.py`); feature selection/engineering may deepen in later lectures |
-| `train` | ✅ baseline done (one untuned `Pipeline`, `src/train.py`); hyperparameter tuning is W06 |
+| `train` | ✅ baseline done (one untuned `Pipeline`, `src/train.py`) + bitwise repeatability check (W04); hyperparameter tuning is W06 |
+| `multiseed` | ✅ done (5 bootstrap seeds on the validation split, mean ± std vs ε, `src/evaluate.py --multiseed`) — W04 |
+| `gate` | ✅ done (candidate vs production within ε, `src/gate.py`) — W04 |
 | `evaluate` | ✅ baseline done (recall/precision/PR-AUC/ROC-AUC + bootstrap CIs + slice metrics, `src/evaluate.py`); threshold/cost tuning is W09 |
 | `serve` | ⏳ upcoming lectures (W10) |
 | `monitoring` | ⏳ upcoming lectures (W11) |

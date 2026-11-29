@@ -22,9 +22,18 @@ The decision threshold is the sklearn default (0.5), not tuned — see
 specs/W03.md. Accuracy is not reported (W01: majority-class baseline gets
 80% accuracy and 0 recall).
 
+W04 adds a second, separate entry point: the multi-seed report on the
+VALIDATION split (``--multiseed``). Each seed trains on a bootstrap resample
+of the train rows (src.train) and is scored on validation; the report gives
+mean ± sample std per metric and compares the spread with the tolerance eps
+fixed in params.yaml. The test set is never touched by it. Every run, test
+or multi-seed, is logged with its Run ID (src.tracking).
+
 Run from the project root:
-    python -X utf8 -m src.evaluate
+    python -X utf8 -m src.evaluate               # test split, once
+    python -X utf8 -m src.evaluate --multiseed   # validation split, several seeds
 """
+import argparse
 import hashlib
 import json
 from datetime import datetime, timezone
@@ -36,8 +45,13 @@ from sklearn.metrics import average_precision_score, precision_score, recall_sco
 
 from src.features import build_features
 from src.ingest import load_raw
+from src.run_id import build_run_id
+from src.seed import check_pythonhashseed
 from src.split import time_split
-from src.utils import ROOT, load_params
+from src.tolerance import summarize_runs
+from src.tracking import log_run
+from src.train import split_rows, train
+from src.utils import ROOT, load_params, save_json
 
 
 def _metrics(y_true, y_pred, y_prob, threshold_note: str = "") -> dict:
@@ -152,7 +166,7 @@ def evaluate(params: dict) -> dict:
     result = {
         "test_rows": len(test_df),
         "threshold": cfg["threshold"],
-        "threshold_note": "sklearn default, not tuned — no separate validation set yet (W09)",
+        "threshold_note": "sklearn default, not tuned — threshold tuning on the validation split is W09",
         "metrics": overall,
         "metrics_95ci_bootstrap": ci,
         "distinct_models_scored_against_this_test_set": distinct_models,
@@ -174,10 +188,74 @@ def evaluate(params: dict) -> dict:
     return result
 
 
+def multiseed(params: dict) -> dict:
+    """Train one model per seed (bootstrap of the train rows) and score each
+    on the validation split. Returns and saves per-seed metrics, their
+    summary (mean ± std) and the comparison of the spread with eps."""
+    seeds_cfg, eps = params["seeds"], params["tolerance"]["epsilon"]
+    df = load_raw(params)
+    val_df = split_rows(df, params, "validation")
+    if val_df.empty:
+        raise ValueError("no validation rows — set split.validation_quantile in params.yaml")
+    X_val, y_val = build_features(val_df, params)
+    threshold = params["evaluate"]["threshold"]
+
+    runs = []
+    for seed in seeds_cfg["values"]:
+        model = train(params, seed=seed, bootstrap=seeds_cfg["bootstrap_train"], df=df)
+        y_prob = model.predict_proba(X_val)[:, 1]
+        m = _metrics(y_val, (y_prob >= threshold).astype(int), y_prob)
+        runs.append({"seed": seed, **{k: m[k] for k in seeds_cfg["metrics"]}})
+        print(f"seed {seed}: " + ", ".join(f"{k} {m[k]:.4f}" for k in seeds_cfg["metrics"]))
+
+    summary = summarize_runs(runs, seeds_cfg["metrics"])
+    spread_vs_eps = {
+        m: {"epsilon": e, "std": summary[m]["std"], "spread_within_eps": summary[m]["std"] <= e}
+        for m, e in eps.items()
+    }
+    report = {
+        "split": "validation",
+        "validation_rows": len(val_df),
+        "threshold": threshold,
+        "bootstrap_train": seeds_cfg["bootstrap_train"],
+        "seeds": seeds_cfg["values"],
+        "per_seed": runs,
+        "summary": summary,
+        "tolerance": spread_vs_eps,
+        "report": {m: f"{summary[m]['mean']:.3f} ± {summary[m]['std']:.3f} over {summary[m]['n']} seeds"
+                   for m in seeds_cfg["metrics"]},
+        "run": build_run_id(params),
+    }
+    save_json(report, ROOT / seeds_cfg["report_path"])
+    return report
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--multiseed", action="store_true",
+                        help="multi-seed report on the validation split (never the test split)")
+    args = parser.parse_args()
+
     params = load_params()
-    result = evaluate(params)
-    print(json.dumps(result, indent=2))
+    check_pythonhashseed(params["base"]["random_state"])
+    if args.multiseed:
+        report = multiseed(params)
+        where = log_run(params, "multiseed-validation", report["run"],
+                        {"seeds": params["seeds"], "tolerance": params["tolerance"],
+                         "train": params["train"], "split": params["split"]},
+                        {f"{m}_{stat}": report["summary"][m][stat]
+                         for m in report["summary"] for stat in ("mean", "std")},
+                        [ROOT / params["seeds"]["report_path"]])
+        print(json.dumps(report["report"], ensure_ascii=False, indent=2), f"\nlogged -> {where}")
+    else:
+        result = evaluate(params)
+        where = log_run(params, "test-evaluation", build_run_id(params),
+                        {"train": params["train"], "split": params["split"],
+                         "threshold": params["evaluate"]["threshold"]},
+                        {f"test_{k}": v for k, v in result["metrics"].items()},
+                        [ROOT / params["evaluate"]["metrics_path"],
+                         ROOT / params["evaluate"]["slice_metrics_path"]])
+        print(json.dumps(result, indent=2), f"\nlogged -> {where}")
 
 
 if __name__ == "__main__":

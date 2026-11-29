@@ -2,6 +2,8 @@
 
 Each rule returns its name, whether it passed, and details. Results are saved to
 reports/validation_report.json, and the pipeline stops if any rule fails.
+Contract failures listed as accepted in params.yaml (W04) are reported but do
+not stop the pipeline.
 
 Run from the project root:
     python -m src.validate
@@ -59,8 +61,20 @@ def run_checks(df: pd.DataFrame, params: dict) -> list[dict]:
     # ranges and row-level consistency — see src/schema.py. Invalid values are
     # reported here, not dropped: src.features coerces them to NaN and lets
     # the P5 imputer treat them as missing.
+    #
+    # W04: known, already-handled failures are listed in params.yaml
+    # (validate.accepted_contract_failures, check -> max rows). The contract
+    # still reports them, but they no longer stop `dvc repro`; any other
+    # failing check, or more failing rows than accepted, still fails.
     contract_ok, contract_failures = validate_contract(df)
-    results.append(_check("data_contract", contract_ok, contract_failures or {"status": "all checks passed"}))
+    accepted = cfg.get("accepted_contract_failures") or {}
+    unaccepted = {check: n for check, n in contract_failures.items()
+                  if n > accepted.get(check, 0)}
+    results.append(_check("data_contract", not unaccepted,
+                          {"failures": contract_failures,
+                           "accepted": {k: v for k, v in contract_failures.items() if k not in unaccepted},
+                           "unaccepted": unaccepted}
+                          if contract_failures else {"status": "all checks passed"}))
 
     # 7) informational only (does not fail the batch — see specs/W02.md):
     # how many rows have an installment that disagrees with the standard

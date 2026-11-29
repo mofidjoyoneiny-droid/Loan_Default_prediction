@@ -44,6 +44,14 @@ validate:
     - pub_rec_bankruptcies
     - address
   max_missing_ratio: 0.10          # max allowed share of missing values per column
+  # W04 (so `dvc repro` runs end to end): contract failures that are known
+  # and already handled — src.features coerces exactly these to NaN and
+  # imputes them (W02 P5). check -> max failing rows accepted on this
+  # snapshot. Anything else, or more rows than listed, still fails the batch.
+  accepted_contract_failures:
+    "annual_inc / greater_than(0)": 1
+    "dti / in_range(0, 100)": 8
+    "revol_util / in_range(0, 100)": 1167
   # Types, nullability, numeric ranges, allowed categories and row-level
   # consistency rules are the data CONTRACT (W02, P2): src/schema.py
   # (Pandera). The contract is code on purpose — that is the lecture's own
@@ -51,7 +59,8 @@ validate:
   # "settings live in params.yaml, not in code".
 
 split:
-  cutoff_quantile: 0.80            # time-ordered split on issue_d: oldest 80% train, newest 20% test
+  cutoff_quantile: 0.80            # time-ordered split on issue_d: newest 20% = test (unchanged since W02)
+  validation_quantile: 0.70        # W04: rows between the 70% and 80% dates = validation (multi-seed, eps, gate); null = no validation
   split_ids_path: data/processed/split_ids.csv       # row-level, regenerable -> not committed
   summary_path: reports/split_summary.json           # small, committed
 
@@ -79,7 +88,49 @@ train:
   model_dir: models
   model_path: models/model.joblib
   # Baseline only (not tuned — HPO is W06): logistic regression, class_weight=balanced
-  # because the target is imbalanced (80/20, see CLAUDE.md).
+  # because the target is imbalanced (80/20, see CLAUDE.md). W04: every
+  # hyperparameter lives here, none in src/train.py. The production model
+  # is fit on all train rows with base.random_state.
+  max_iter: 1000
+  class_weight: balanced
+  check_path: reports/train_check.json   # W04 bitwise check: same seed twice -> identical model
+
+seeds:
+  # W04 multi-seed report, on the VALIDATION split (never test). With the
+  # deterministic lbfgs solver the seed alone changes nothing, so each seed
+  # draws a bootstrap resample of the train rows: the spread measures how
+  # much the result depends on the particular training sample.
+  values: [0, 1, 2, 3, 4]
+  bootstrap_train: true
+  report_path: reports/multiseed_metrics.json
+  metrics: [recall, precision, pr_auc, roc_auc]
+
+tolerance:
+  # Fixed on 2026-11-29 BEFORE the first multi-seed run (W04 slide 23:
+  # "never choose it after seeing the number"). Chosen as the smallest
+  # change in validation metric that would alter a decision: 2 recall
+  # points (~2% more or fewer defaulters caught), 1 PR-AUC point. Compared
+  # with the measured seed spread in reports/multiseed_metrics.json.
+  epsilon:
+    recall: 0.02
+    pr_auc: 0.01
+
+gate:
+  # W04 slide 29: a candidate is compared with production before it ships.
+  # promote  = primary metric better by more than eps and guard not worse by more than eps
+  # equivalent = within eps (no evidence of a difference) -> keep production
+  # reject   = primary or guard worse by more than eps -> fails the pipeline
+  primary_metric: recall           # W01 primary metric
+  guard_metric: pr_auc             # threshold-free, must not regress
+  production_path: reports/production.json   # committed; updated only by `python -m src.gate --promote`
+  decision_path: reports/gate_decision.json
+
+tracking:
+  # W04 slide 24-25: MLflow (open source, no account). Local SQLite store,
+  # git-ignored; artifacts under mlartifacts/.
+  backend_store: mlflow.db
+  artifact_dir: mlartifacts
+  experiment_name: loan_default_prediction
 
 evaluate:
   metrics_path: reports/metrics.json

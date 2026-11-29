@@ -12,6 +12,68 @@ Each entry lists:
 
 ---
 
+## 2026-11-29 — W04 (part 1): reproducible workflows
+
+**Did**
+- Read lecture W04 (*Reproducible Workflows*, 36 slides) and the
+  instructor's 20-item reference outline (confirmed by the user as the
+  official deliverable). Audited the repo against the slide-31 checklist —
+  see `specs/W04.md` (DVC was never initialised; requirements unpinned;
+  `dvc repro` stopped at `validate`; no seeds report, ε, Run ID or tracking).
+- Implemented everything that does not need Docker running: validation
+  split, accepted known contract failures, seed/tolerance/run_id/tracking/
+  gate modules, bitwise check in train, multi-seed report on validation,
+  `multiseed` + `gate` dvc stages, `requirements.lock`, root `Dockerfile`,
+  Makefile, `scripts/`, GitHub Actions CI + CT, README, notebook W04
+  section (cells run locally, all pass).
+
+**Files**
+- New: `src/seed.py`, `src/tolerance.py`, `src/run_id.py`, `src/tracking.py`,
+  `src/gate.py`, `tests/test_reproducibility.py`, `requirements.lock`,
+  `Dockerfile`, `.dockerignore`, `.gitattributes`, `Makefile`,
+  `scripts/{repro.sh,diagnose.sh,setup_dvc.sh,run.ps1,compare_to_committed.py}`,
+  `.github/workflows/ci.yml`, `specs/W04.md`, `reports/{train_check,
+  multiseed_metrics,gate_decision,production}.json`
+- Changed: `params.yaml`, `dvc.yaml`, `src/{split,validate,train,evaluate,utils}.py`,
+  `src/serve/Dockerfile`, `tests/{test_split,test_validate}.py`, `.gitignore`,
+  `README.md`, notebook, `reports/{metrics.json,slice_metrics.csv,
+  split_summary.json,validation_report.json,test_eval_log.json}`
+
+**Decisions** (full log in `specs/W04.md`)
+- Docker (python:3.12-slim + hashed lock) is the declared environment; local
+  Python 3.14 and Colab only agree within ε. Lock compiled with `uv` for
+  Python 3.12 / manylinux since Docker was not installed yet.
+- Validation = rows between the 70% and 80% `issue_d` quantiles (32,230
+  rows, Feb–May 2015); test rows unchanged (78,417).
+- `validate` accepts the 3 known contract failures (exact max counts) and
+  fails on anything new → `dvc repro` can run end to end.
+- Multi-seed = bootstrap resample of train rows per seed (lbfgs LR is
+  deterministic, its seed alone changes nothing).
+- ε fixed before the first multi-seed run: recall 0.02, PR-AUC 0.01.
+- Gate: primary recall, guard PR-AUC; promote / equivalent / reject;
+  production replaced only with `--promote`.
+- MLflow with a local SQLite store (falls back to `mlartifacts/runs.jsonl`
+  where MLflow isn't installed, e.g. local 3.14).
+
+**Findings**
+- Bitwise check passes: same seed twice → byte-identical coefficients and
+  probabilities. Different bootstrap seeds → different models.
+- Validation, 5 seeds: recall 0.794 ± 0.002, precision 0.362 ± 0.001,
+  PR-AUC 0.450 ± 0.001, ROC-AUC 0.712 ± 0.000 — seed spread is ~10x below ε.
+- Test (model now fit on the smaller train part, first time a 2nd model
+  version is scored on test — not chosen from test results): recall 0.795,
+  precision 0.286, PR-AUC 0.376, ROC-AUC 0.716 — same as W03 within noise.
+- Docker Desktop install failed on the user's machine: Windows feature
+  "Virtual Machine Platform" not enabled (needs an all-users / admin install).
+
+**Next**
+- Once Docker works: `.\scripts\run.ps1 test`, `.\scripts\run.ps1 repro`,
+  `.\scripts\run.ps1 dvc-setup` (commits `.dvc/` + `dvc.lock`), then
+  re-promote production from inside the image and commit; check the
+  GitHub Actions run.
+
+---
+
 ## 2026-11-29 — Colab clone failure: repo was private
 
 **Did**

@@ -16,6 +16,7 @@ data/*
 models/
 mlruns/
 mlartifacts/
+mlflow.db
 
 # DVC local cache
 /.dvc/cache
@@ -33,3 +34,6 @@ Thumbs.db
 # Credentials
 kaggle.json
 .env
+
+# W04: local DVC remote (stand-in for S3/GCS) and MLflow store
+dvc_remote/

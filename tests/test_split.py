@@ -17,6 +17,7 @@ from src.utils import load_params
 def params():
     p = copy.deepcopy(load_params())
     p["split"]["cutoff_quantile"] = 0.5
+    p["split"]["validation_quantile"] = None   # two-way split for the W02 tests
     return p
 
 
@@ -52,3 +53,30 @@ def test_cutoff_quantile_controls_split_size(df, params):
     ids, _ = time_split(df, params)
     train_share = (ids["split"] == "train").mean()
     assert train_share >= 0.7  # roughly 80%, exact share depends on ties
+
+
+# --- W04: validation part --------------------------------------------------
+
+def test_validation_sits_between_train_and_test(df, params):
+    params["split"]["cutoff_quantile"] = 0.8
+    params["split"]["validation_quantile"] = 0.5
+    ids, _ = time_split(df, params)
+    issue_d = pd.to_datetime(df["issue_d"], format="%b-%Y")
+    parts = {name: issue_d[ids["split"] == name] for name in ("train", "validation", "test")}
+    assert all(len(v) for v in parts.values())
+    assert parts["train"].max() < parts["validation"].min()
+    assert parts["validation"].max() < parts["test"].min()
+
+
+def test_validation_does_not_change_test_rows(df, params):
+    params["split"]["cutoff_quantile"] = 0.8
+    two_way, _ = time_split(df, params)
+    params["split"]["validation_quantile"] = 0.5
+    three_way, _ = time_split(df, params)
+    assert (two_way["split"] == "test").equals(three_way["split"] == "test")
+
+
+def test_validation_quantile_must_be_below_cutoff(df, params):
+    params["split"]["validation_quantile"] = 0.9
+    with pytest.raises(ValueError):
+        time_split(df, params)

@@ -1,0 +1,48 @@
+# W04 slide 29: code push -> CI (tests, data checks) -> CT (train, Run ID)
+# -> Gate (compare to production). Everything runs inside the project image,
+# built from the hashed lock file, so CI uses the declared environment.
+# CD (shipping the image) belongs to W10/W12 and is not wired yet.
+name: ci-ct
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  ci:
+    name: CI - build image, unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the project image (Dockerfile builds = checklist item)
+        run: docker build --build-arg GIT_COMMIT=${GITHUB_SHA::7} -t loan-default .
+      - name: Unit tests inside the image
+        run: docker run --rm loan-default make test
+
+  ct:
+    name: CT - full pipeline, multi-seed, gate
+    needs: ci
+    # Continuous training: retrain when code, settings, pipeline or
+    # environment change on main, or on demand.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the project image
+        run: docker build --build-arg GIT_COMMIT=${GITHUB_SHA::7} -t loan-default .
+      - name: Run the pipeline in the image (data downloaded from Kaggle, public)
+        run: |
+          docker run --rm -v "$PWD":/app \
+            -e IMAGE_ID="$(docker image inspect --format '{{.Id}}' loan-default)" \
+            loan-default make repro
+      - name: Reproducibility check - same result as committed, within eps
+        run: docker run --rm -v "$PWD":/app loan-default python scripts/compare_to_committed.py
+      - name: Upload reports (metrics, gate decision, Run ID)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-${{ github.sha }}
+          path: reports/

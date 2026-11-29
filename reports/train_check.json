@@ -1,0 +1,21 @@
+{
+  "seed": 42,
+  "bitwise_identical": true,
+  "fingerprint": "cfddc127286de7625182213f82c1358e2018cdfe46982cda4c4e17dc1262c5cb",
+  "probe": "validation rows",
+  "run": {
+    "run_id": "c4f9378d-ea0607df-47897a0b-1e871dbc",
+    "parts": {
+      "code": "c4f9378+dirty",
+      "data": "ea0607df8343208efe2e0474611da0c0",
+      "params": "47897a0bff8e7cb4125d989515091cda3bf0bf93e803a795fa09feaa90b69f5a",
+      "env": "1e871dbc1a7b158773666e5f05ea373ecfd6c2d46f43cd6177ccadb9cb2e5c8b"
+    },
+    "environment": {
+      "python": "3.14.4",
+      "lock_hash": null,
+      "image_id": null,
+      "pythonhashseed": "42"
+    }
+  }
+}

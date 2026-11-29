@@ -1,0 +1,16 @@
+.git
+data/
+models/
+mlruns/
+mlartifacts/
+mlflow.db
+.dvc/cache
+.dvc/tmp
+.pytest_cache/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+.claude/
+kaggle.json
+.env

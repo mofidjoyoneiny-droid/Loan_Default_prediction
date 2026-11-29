@@ -1,30 +1,31 @@
 {
   "test_rows": 78417,
   "threshold": 0.5,
-  "threshold_note": "sklearn default, not tuned \u2014 no separate validation set yet (W09)",
+  "threshold_note": "sklearn default, not tuned \u2014 threshold tuning on the validation split is W09",
   "metrics": {
-    "recall": 0.7905705934680392,
-    "precision": 0.290402390066287,
-    "pr_auc": 0.38095859194057313,
-    "roc_auc": 0.7191885469624857
+    "recall": 0.7951455076883975,
+    "precision": 0.2861258459850009,
+    "pr_auc": 0.3764395861064411,
+    "roc_auc": 0.7160414012823634
   },
   "metrics_95ci_bootstrap": {
     "recall": [
-      0.7842,
-      0.7971
+      0.789,
+      0.8017
     ],
     "precision": [
-      0.2863,
-      0.2946
+      0.2821,
+      0.2903
     ],
     "pr_auc": [
-      0.3732,
-      0.3886
+      0.3689,
+      0.3839
     ],
     "roc_auc": [
-      0.7149,
-      0.7235
+      0.7117,
+      0.7203
     ]
   },
-  "distinct_models_scored_against_this_test_set": 1
+  "distinct_models_scored_against_this_test_set": 2,
+  "warning": "2 different model versions have now been scored against this test set. If a later one was chosen because of an earlier test score, the test set is no longer an honest estimate (golden rule, W03) \u2014 see reports/test_eval_log.json."
 }

@@ -1,0 +1,5 @@
+# Shell scripts, Makefile and Dockerfile run inside Linux containers (the
+# repo is mounted into the image): keep them LF even on a Windows checkout.
+*.sh       text eol=lf
+Makefile   text eol=lf
+Dockerfile text eol=lf

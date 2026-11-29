@@ -14,6 +14,7 @@ from src.validate import run_checks
 def params():
     p = copy.deepcopy(load_params())
     p["validate"]["min_rows"] = 4  # test data is tiny
+    p["validate"]["accepted_contract_failures"] = {}  # strict contract unless a test says otherwise
     return p
 
 
@@ -112,3 +113,26 @@ def test_installment_mismatch_is_informational_only(good_df, params):
     assert "installment_consistency" not in _failed(results)
     rule = next(r for r in results if r["rule"] == "installment_consistency")
     assert rule["details"]["mismatched_rows"] >= 1
+
+
+# --- W04: accepted known contract failures ---------------------------------
+
+def test_accepted_contract_failure_does_not_fail(good_df, params):
+    good_df.loc[0, "dti"] = 9999.0
+    params["validate"]["accepted_contract_failures"] = {"dti / in_range(0, 100)": 8}
+    results = run_checks(good_df, params)
+    assert "data_contract" not in _failed(results)
+    contract = next(r for r in results if r["rule"] == "data_contract")
+    assert contract["details"]["accepted"] == {"dti / in_range(0, 100)": 1}
+
+
+def test_more_rows_than_accepted_fails(good_df, params):
+    good_df.loc[[0, 1], "dti"] = 9999.0
+    params["validate"]["accepted_contract_failures"] = {"dti / in_range(0, 100)": 1}
+    assert "data_contract" in _failed(run_checks(good_df, params))
+
+
+def test_new_kind_of_failure_still_fails(good_df, params):
+    good_df.loc[0, "annual_inc"] = -100.0
+    params["validate"]["accepted_contract_failures"] = {"dti / in_range(0, 100)": 8}
+    assert "data_contract" in _failed(run_checks(good_df, params))
