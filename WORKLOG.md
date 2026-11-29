@@ -12,6 +12,30 @@ Each entry lists:
 
 ---
 
+## 2026-11-29 — Colab clone failure: repo was private
+
+**Did**
+- Diagnosed the notebook's setup cell failing on Colab with
+  `could not read Username for 'https://github.com'`. An anonymous request
+  to the repo URL returned HTTP 404: the GitHub repo was **private**, so an
+  unauthenticated `git clone` cannot work. Not a network hiccup.
+- Kept the setup cell's more robust clone logic (real git output, removes a
+  broken non-git folder, fails fast with `GIT_TERMINAL_PROMPT=0`) and
+  corrected its error message to point at repo visibility first.
+  Stripped saved outputs from the notebook.
+
+**Files**
+- `notebooks/Loan_Default_Prediction.ipynb` (setup cell only)
+
+**Decisions**
+- User chose to make the repo **public** (rather than cloning with a token
+  from Colab Secrets). The notebook and `src.ingest` assume a public repo.
+
+**Next**
+- W04 — Reproducible workflows (waiting for the lecture).
+
+---
+
 ## 2026-11-16 — W03: leakage audit, contamination fix, first honest evaluation
 
 **Did**
