@@ -62,7 +62,10 @@ stages:
     params:
       - features
     outs:
-      - data/processed
+      # the two files, not data/processed/: split and label_audit also
+      # write into that folder, and DVC forbids overlapping outputs
+      - data/processed/X.csv
+      - data/processed/y.csv
 
   train:
     cmd: python -X utf8 -m src.train

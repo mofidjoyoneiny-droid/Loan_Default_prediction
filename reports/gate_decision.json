@@ -2,18 +2,18 @@
   "decision": "equivalent",
   "reason": "recall: equivalent, pr_auc: equivalent (eps 0.02, 0.01)",
   "candidate": {
-    "recall": 0.7935796058066801,
-    "pr_auc": 0.4503662679805343
+    "recall": 0.7936740233683465,
+    "pr_auc": 0.4503665116227399
   },
   "production": {
-    "recall": 0.7935796058066801,
-    "pr_auc": 0.4503662679805343
+    "recall": 0.7936740233683465,
+    "pr_auc": 0.4503665116227399
   },
-  "production_run_id": "c4f9378d-ea0607df-47897a0b-1e871dbc",
+  "production_run_id": "76ab898d-ea0607df-47897a0b-a2d5bdac",
   "verdicts": {
     "recall": "equivalent",
     "pr_auc": "equivalent"
   },
-  "candidate_run_id": "c4f9378d-ea0607df-47897a0b-1e871dbc",
-  "time_utc": "2026-11-29T05:28:53+00:00"
+  "candidate_run_id": "76ab898d-ea0607df-47897a0b-a2d5bdac",
+  "time_utc": "2026-11-29T18:17:33+00:00"
 }

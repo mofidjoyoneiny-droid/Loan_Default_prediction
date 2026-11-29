@@ -1,20 +1,20 @@
 {
   "seed": 42,
   "bitwise_identical": true,
-  "fingerprint": "cfddc127286de7625182213f82c1358e2018cdfe46982cda4c4e17dc1262c5cb",
+  "fingerprint": "12c5a9859b6760385f4a6fc5317cba45371fd1c1f6af91e41c66c34f0931e675",
   "probe": "validation rows",
   "run": {
-    "run_id": "c4f9378d-ea0607df-47897a0b-1e871dbc",
+    "run_id": "76ab898d-ea0607df-47897a0b-a2d5bdac",
     "parts": {
-      "code": "c4f9378+dirty",
+      "code": "76ab898+dirty",
       "data": "ea0607df8343208efe2e0474611da0c0",
       "params": "47897a0bff8e7cb4125d989515091cda3bf0bf93e803a795fa09feaa90b69f5a",
-      "env": "1e871dbc1a7b158773666e5f05ea373ecfd6c2d46f43cd6177ccadb9cb2e5c8b"
+      "env": "a2d5bdac7c58cffadae6cf13c5ed40b41956e9340dd00099375b04e6d64feb2a"
     },
     "environment": {
-      "python": "3.14.4",
-      "lock_hash": null,
-      "image_id": null,
+      "python": "3.12.16",
+      "lock_hash": "ca8d9f32fd2f5da57e920a6fb539c8058dec2928552379c8b50304a0ddbd0e1f",
+      "image_id": "sha256:9a9249c39dbd0224a0dc6cff97626b62222c17f679768333fc80c767526945a5",
       "pythonhashseed": "42"
     }
   }

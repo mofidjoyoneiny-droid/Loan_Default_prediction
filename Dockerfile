@@ -12,7 +12,6 @@ ENV PYTHONHASHSEED=42 \
     PYTHONUTF8=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
 # git: DVC and the Run ID read the commit; make: the Makefile is the entry point.
@@ -26,7 +25,11 @@ WORKDIR /app
 
 # Dependencies first (cached layer), installed only from the hashed lock file.
 COPY requirements.lock .
-RUN pip install --require-hashes -r requirements.lock
+# Retries/timeout: tolerate slow or flaky connections to PyPI. The pip cache
+# is a BuildKit cache mount: downloaded packages survive a failed build, so a
+# rebuild resumes instead of starting over, and the cache never enters the image.
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --retries 10 --timeout 300 --require-hashes -r requirements.lock
 
 COPY . .
 

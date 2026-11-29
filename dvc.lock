@@ -1,0 +1,525 @@
+schema: '2.0'
+stages:
+  ingest:
+    cmd: python -m src.ingest
+    deps:
+    - path: src/ingest.py
+      hash: md5
+      md5: 2105927ba304593140972f119d5bd48e
+      size: 1695
+      isexec: true
+    params:
+      params.yaml:
+        data:
+          kaggle_dataset: gabrielsantello/lending-club-loan-preprocessed-dataset
+          raw_dir: data/raw
+          raw_file: lending_club_loan_two.csv
+          info_file: lending_club_info.csv
+    outs:
+    - path: data/raw
+      hash: md5
+      md5: 6aad9efb7f7813bdf8d9ead86e2047b9.dir
+      size: 99959797
+      nfiles: 2
+  validate:
+    cmd: python -X utf8 -m src.validate
+    deps:
+    - path: data/raw
+      hash: md5
+      md5: 6aad9efb7f7813bdf8d9ead86e2047b9.dir
+      size: 99959797
+      nfiles: 2
+    - path: src/schema.py
+      hash: md5
+      md5: 4977456a815856746b20fa4b043d582c
+      size: 6066
+      isexec: true
+    - path: src/validate.py
+      hash: md5
+      md5: b7ea4b97796a1400995a414033e81ff2
+      size: 4673
+      isexec: true
+    params:
+      params.yaml:
+        validate:
+          report_path: reports/validation_report.json
+          min_rows: 390000
+          expected_columns:
+          - loan_amnt
+          - term
+          - int_rate
+          - installment
+          - grade
+          - sub_grade
+          - emp_title
+          - emp_length
+          - home_ownership
+          - annual_inc
+          - verification_status
+          - issue_d
+          - loan_status
+          - purpose
+          - title
+          - dti
+          - earliest_cr_line
+          - open_acc
+          - pub_rec
+          - revol_bal
+          - revol_util
+          - total_acc
+          - initial_list_status
+          - application_type
+          - mort_acc
+          - pub_rec_bankruptcies
+          - address
+          max_missing_ratio: 0.1
+          accepted_contract_failures:
+            annual_inc / greater_than(0): 1
+            dti / in_range(0, 100): 8
+            revol_util / in_range(0, 100): 1167
+    outs:
+    - path: reports/validation_report.json
+      hash: md5
+      md5: db7fb0ba32d93749cdf80dd9ee2e3ad4
+      size: 1364
+  split:
+    cmd: python -X utf8 -m src.split
+    deps:
+    - path: data/raw
+      hash: md5
+      md5: 6aad9efb7f7813bdf8d9ead86e2047b9.dir
+      size: 99959797
+      nfiles: 2
+    - path: src/split.py
+      hash: md5
+      md5: 659baaefd192662a2c0d5c45252d5e36
+      size: 3744
+      isexec: true
+    params:
+      params.yaml:
+        split:
+          cutoff_quantile: 0.8
+          validation_quantile: 0.7
+          split_ids_path: data/processed/split_ids.csv
+          summary_path: reports/split_summary.json
+    outs:
+    - path: data/processed/split_ids.csv
+      hash: md5
+      md5: 854fe646f0565b647cf7089747bd2af9
+      size: 8684304
+    - path: reports/split_summary.json
+      hash: md5
+      md5: ef53a989a4b4c10c43a1232ddd5de224
+      size: 231
+  label_audit:
+    cmd: python -X utf8 -m src.label_audit
+    deps:
+    - path: data/raw
+      hash: md5
+      md5: 6aad9efb7f7813bdf8d9ead86e2047b9.dir
+      size: 99959797
+      nfiles: 2
+    - path: src/features.py
+      hash: md5
+      md5: b338ca45c3f7f1a61a8e96b8462d41a2
+      size: 5233
+      isexec: true
+    - path: src/label_audit.py
+      hash: md5
+      md5: 4617d6278a584efa74b2cc4265bf48e0
+      size: 4296
+      isexec: true
+    params:
+      params.yaml:
+        label_audit:
+          cv_folds: 5
+          flagged_path: data/processed/label_issues.csv
+          summary_path: reports/label_audit_summary.json
+          max_flagged_ratio: 0.08
+    outs:
+    - path: data/processed/label_issues.csv
+      hash: md5
+      md5: 5c0a61df8168ca8acdff2eab2bfd5cf8
+      size: 6110919
+    - path: reports/label_audit_summary.json
+      hash: md5
+      md5: e36adf6f8cd4c5e8ecf4423b40e4fe4b
+      size: 398
+  features:
+    cmd: python -X utf8 -m src.features
+    deps:
+    - path: data/raw
+      hash: md5
+      md5: 6aad9efb7f7813bdf8d9ead86e2047b9.dir
+      size: 99959797
+      nfiles: 2
+    - path: reports/validation_report.json
+      hash: md5
+      md5: db7fb0ba32d93749cdf80dd9ee2e3ad4
+      size: 1364
+    - path: src/features.py
+      hash: md5
+      md5: b338ca45c3f7f1a61a8e96b8462d41a2
+      size: 5233
+      isexec: true
+    params:
+      params.yaml:
+        features:
+          output_dir: data/processed
+          median_cols:
+          - dti
+          - revol_util
+          - pub_rec_bankruptcies
+          median_indicator_cols:
+          - mort_acc
+          - emp_length_years
+          log1p_cols:
+          - annual_inc
+          - revol_bal
+          onehot_cols:
+          - home_ownership
+          - verification_status
+          - purpose
+          - initial_list_status
+          - application_type
+          - sub_grade
+          forbidden_cols:
+          - loan_status
+          - address
+          - emp_title
+          - title
+          - issue_d
+          - grade
+          - earliest_cr_line
+          - emp_length
+          - term
+    outs:
+    - path: data/processed/X.csv
+      hash: md5
+      md5: a0727ff60fdc407926dc0db65dffcb0a
+      size: 53211921
+    - path: data/processed/y.csv
+      hash: md5
+      md5: 375dd6133d042e05e12dcc29a63adf51
+      size: 792062
+  train:
+    cmd: python -X utf8 -m src.train
+    deps:
+    - path: data/raw
+      hash: md5
+      md5: 6aad9efb7f7813bdf8d9ead86e2047b9.dir
+      size: 99959797
+      nfiles: 2
+    - path: src/features.py
+      hash: md5
+      md5: b338ca45c3f7f1a61a8e96b8462d41a2
+      size: 5233
+      isexec: true
+    - path: src/run_id.py
+      hash: md5
+      md5: 0b852f428d445a5722f9bd813730104a
+      size: 2674
+      isexec: true
+    - path: src/seed.py
+      hash: md5
+      md5: 7e16d4a1feab63cf7999956e138d8762
+      size: 1415
+      isexec: true
+    - path: src/split.py
+      hash: md5
+      md5: 659baaefd192662a2c0d5c45252d5e36
+      size: 3744
+      isexec: true
+    - path: src/train.py
+      hash: md5
+      md5: 505801798a79163dc9f06fb95d8e0ca3
+      size: 4237
+      isexec: true
+    params:
+      params.yaml:
+        base:
+          project_name: loan_default_prediction
+          random_state: 42
+          target_col: loan_status
+          positive_class: Charged Off
+          negative_class: Fully Paid
+        features:
+          output_dir: data/processed
+          median_cols:
+          - dti
+          - revol_util
+          - pub_rec_bankruptcies
+          median_indicator_cols:
+          - mort_acc
+          - emp_length_years
+          log1p_cols:
+          - annual_inc
+          - revol_bal
+          onehot_cols:
+          - home_ownership
+          - verification_status
+          - purpose
+          - initial_list_status
+          - application_type
+          - sub_grade
+          forbidden_cols:
+          - loan_status
+          - address
+          - emp_title
+          - title
+          - issue_d
+          - grade
+          - earliest_cr_line
+          - emp_length
+          - term
+        split:
+          cutoff_quantile: 0.8
+          validation_quantile: 0.7
+          split_ids_path: data/processed/split_ids.csv
+          summary_path: reports/split_summary.json
+        train:
+          model_dir: models
+          model_path: models/model.joblib
+          max_iter: 1000
+          class_weight: balanced
+          check_path: reports/train_check.json
+    outs:
+    - path: models
+      hash: md5
+      md5: 600eabc0b52a7ad700c32c5b213b879c.dir
+      size: 9274
+      nfiles: 1
+    - path: reports/train_check.json
+      hash: md5
+      md5: dd4313529f159eb9a2695ce3a0ff6e2c
+      size: 759
+  multiseed:
+    cmd: python -X utf8 -m src.evaluate --multiseed
+    deps:
+    - path: data/raw
+      hash: md5
+      md5: 6aad9efb7f7813bdf8d9ead86e2047b9.dir
+      size: 99959797
+      nfiles: 2
+    - path: src/evaluate.py
+      hash: md5
+      md5: 8034c6cf58d1cd0c00cff4380c76c89c
+      size: 11515
+      isexec: true
+    - path: src/features.py
+      hash: md5
+      md5: b338ca45c3f7f1a61a8e96b8462d41a2
+      size: 5233
+      isexec: true
+    - path: src/split.py
+      hash: md5
+      md5: 659baaefd192662a2c0d5c45252d5e36
+      size: 3744
+      isexec: true
+    - path: src/tolerance.py
+      hash: md5
+      md5: 56a56aba964cc31fd30d8c4846bad994
+      size: 1565
+      isexec: true
+    - path: src/tracking.py
+      hash: md5
+      md5: ce6354751bf60afff2d43f39b8fb6c53
+      size: 2866
+      isexec: true
+    - path: src/train.py
+      hash: md5
+      md5: 505801798a79163dc9f06fb95d8e0ca3
+      size: 4237
+      isexec: true
+    params:
+      params.yaml:
+        evaluate.threshold: 0.5
+        features:
+          output_dir: data/processed
+          median_cols:
+          - dti
+          - revol_util
+          - pub_rec_bankruptcies
+          median_indicator_cols:
+          - mort_acc
+          - emp_length_years
+          log1p_cols:
+          - annual_inc
+          - revol_bal
+          onehot_cols:
+          - home_ownership
+          - verification_status
+          - purpose
+          - initial_list_status
+          - application_type
+          - sub_grade
+          forbidden_cols:
+          - loan_status
+          - address
+          - emp_title
+          - title
+          - issue_d
+          - grade
+          - earliest_cr_line
+          - emp_length
+          - term
+        seeds:
+          values:
+          - 0
+          - 1
+          - 2
+          - 3
+          - 4
+          bootstrap_train: true
+          report_path: reports/multiseed_metrics.json
+          metrics:
+          - recall
+          - precision
+          - pr_auc
+          - roc_auc
+        split:
+          cutoff_quantile: 0.8
+          validation_quantile: 0.7
+          split_ids_path: data/processed/split_ids.csv
+          summary_path: reports/split_summary.json
+        tolerance:
+          epsilon:
+            recall: 0.02
+            pr_auc: 0.01
+        train:
+          model_dir: models
+          model_path: models/model.joblib
+          max_iter: 1000
+          class_weight: balanced
+          check_path: reports/train_check.json
+    outs:
+    - path: reports/multiseed_metrics.json
+      hash: md5
+      md5: 43089d00ae41b561525e05faa1d2baa0
+      size: 2824
+  gate:
+    cmd: python -X utf8 -m src.gate
+    deps:
+    - path: reports/multiseed_metrics.json
+      hash: md5
+      md5: 43089d00ae41b561525e05faa1d2baa0
+      size: 2824
+    - path: src/gate.py
+      hash: md5
+      md5: d3b5ea3819973d48bcde993f3926ba6f
+      size: 3625
+      isexec: true
+    params:
+      params.yaml:
+        gate:
+          primary_metric: recall
+          guard_metric: pr_auc
+          production_path: reports/production.json
+          decision_path: reports/gate_decision.json
+        tolerance:
+          epsilon:
+            recall: 0.02
+            pr_auc: 0.01
+    outs:
+    - path: reports/gate_decision.json
+      hash: md5
+      md5: 427891ac977bd9dc4095b3006dd0b1a3
+      size: 522
+  evaluate:
+    cmd: python -X utf8 -m src.evaluate
+    deps:
+    - path: data/raw
+      hash: md5
+      md5: 6aad9efb7f7813bdf8d9ead86e2047b9.dir
+      size: 99959797
+      nfiles: 2
+    - path: models
+      hash: md5
+      md5: 600eabc0b52a7ad700c32c5b213b879c.dir
+      size: 9274
+      nfiles: 1
+    - path: reports/gate_decision.json
+      hash: md5
+      md5: 427891ac977bd9dc4095b3006dd0b1a3
+      size: 522
+    - path: src/evaluate.py
+      hash: md5
+      md5: 8034c6cf58d1cd0c00cff4380c76c89c
+      size: 11515
+      isexec: true
+    - path: src/features.py
+      hash: md5
+      md5: b338ca45c3f7f1a61a8e96b8462d41a2
+      size: 5233
+      isexec: true
+    - path: src/split.py
+      hash: md5
+      md5: 659baaefd192662a2c0d5c45252d5e36
+      size: 3744
+      isexec: true
+    params:
+      params.yaml:
+        evaluate:
+          metrics_path: reports/metrics.json
+          slice_metrics_path: reports/slice_metrics.csv
+          test_eval_log_path: reports/test_eval_log.json
+          slice_cols:
+          - grade
+          - home_ownership
+          - purpose
+          - verification_status
+          - issue_year
+          min_slice_n: 30
+          bootstrap:
+            n_resamples: 1000
+            seed: 42
+          threshold: 0.5
+        features:
+          output_dir: data/processed
+          median_cols:
+          - dti
+          - revol_util
+          - pub_rec_bankruptcies
+          median_indicator_cols:
+          - mort_acc
+          - emp_length_years
+          log1p_cols:
+          - annual_inc
+          - revol_bal
+          onehot_cols:
+          - home_ownership
+          - verification_status
+          - purpose
+          - initial_list_status
+          - application_type
+          - sub_grade
+          forbidden_cols:
+          - loan_status
+          - address
+          - emp_title
+          - title
+          - issue_d
+          - grade
+          - earliest_cr_line
+          - emp_length
+          - term
+        split:
+          cutoff_quantile: 0.8
+          validation_quantile: 0.7
+          split_ids_path: data/processed/split_ids.csv
+          summary_path: reports/split_summary.json
+        train:
+          model_dir: models
+          model_path: models/model.joblib
+          max_iter: 1000
+          class_weight: balanced
+          check_path: reports/train_check.json
+    outs:
+    - path: reports/metrics.json
+      hash: md5
+      md5: 2e2b007eab24c05e35f7e4899e40416d
+      size: 848
+    - path: reports/slice_metrics.csv
+      hash: md5
+      md5: e6b98bf8cc37b4e9c75f1ec8b214b384
+      size: 3072

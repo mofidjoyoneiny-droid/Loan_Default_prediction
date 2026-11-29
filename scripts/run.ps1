@@ -11,7 +11,9 @@ param(
     [ValidateSet("test", "repro", "multiseed", "gate", "promote", "diagnose", "dvc-setup", "shell")]
     [string]$Task = "repro"
 )
-$ErrorActionPreference = "Stop"
+# Not "Stop": docker writes normal build progress to stderr, which Windows
+# PowerShell 5.1 would turn into a terminating error. Exit codes are checked instead.
+$ErrorActionPreference = "Continue"
 $root = Split-Path -Parent $PSScriptRoot
 $image = "loan-default"
 $commit = (git -C $root rev-parse --short HEAD)

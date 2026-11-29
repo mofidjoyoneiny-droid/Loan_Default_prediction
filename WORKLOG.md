@@ -12,6 +12,53 @@ Each entry lists:
 
 ---
 
+## 2026-11-29 — W04 (part 2): verified inside Docker — W04 done
+
+**Did**
+- Docker Desktop installed by the user (needed WSL: `wsl --install` as
+  admin + reboot; then Docker Desktop restarted to create its engine).
+- First GitHub Actions run on 76ab898: CI (image build + 48 tests) and CT
+  (full pipeline in the image + reproducibility check) both green.
+- Local image build: failed twice on the slow/flaky connection (pip read
+  timeouts, then no DNS at all). Added a BuildKit pip cache mount so a
+  failed build resumes, longer pip timeout/retries; rebuilt in 4.5 min.
+  48/48 tests pass inside the image (Python 3.12.16).
+- `.\scripts\run.ps1 dvc-setup`: `dvc init`, local remote, full
+  `dvc repro` from a fresh Kaggle download (all 9 stages, 4 min),
+  `dvc push` (9 files). Fixed an overlapping-outputs error in `dvc.yaml`
+  first (`features` owned all of `data/processed/`).
+- Reran multi-seed inside the image → bitwise identical to the first run.
+  Compared with the committed host result → within eps.
+- Re-promoted production from inside the image.
+
+**Files**
+- New: `.dvc/config`, `.dvc/.gitignore`, `.dvcignore`, `dvc.lock`
+- Changed: `Dockerfile`, `dvc.yaml`, `scripts/run.ps1`, `specs/W04.md`,
+  `CLAUDE.md`, all `reports/*` produced by the pipeline (now from the image)
+
+**Decisions**
+- Production reference = result produced in the declared environment (the
+  image), not on the host. Old host record stays in git history.
+- `.dvc/config` stays empty (committed); the local remote lives in
+  `.dvc/config.local` (per machine, not committed).
+
+**Findings**
+- Same environment → bitwise identical (multi-seed rerun, train check).
+  Different environment (host 3.14 vs image 3.12) → tiny differences:
+  validation recall 0.793580 vs 0.793674 (|diff| 0.00009 ≪ eps 0.02);
+  cleanlab flagged 122,760 vs 122,734. Test metrics identical to 4 dp
+  (recall 0.7951, PR-AUC 0.3764).
+- Raw data md5 `ea0607df…` identical on the host and in a fresh Kaggle
+  download → the Kaggle snapshot has not changed.
+- `reports/test_eval_log.json` now lists 3 model hashes: W03's, the W04
+  host fit and the W04 image fit (same specification, different pickle
+  bytes per environment). None was chosen from test results.
+
+**Next**
+- W05 — Training deep nets (waiting for the lecture).
+
+---
+
 ## 2026-11-29 — W04 (part 1): reproducible workflows
 
 **Did**

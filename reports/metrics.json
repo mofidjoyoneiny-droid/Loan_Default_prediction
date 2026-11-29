@@ -5,8 +5,8 @@
   "metrics": {
     "recall": 0.7951455076883975,
     "precision": 0.2861258459850009,
-    "pr_auc": 0.3764395861064411,
-    "roc_auc": 0.7160414012823634
+    "pr_auc": 0.3764393609589508,
+    "roc_auc": 0.7160413161278472
   },
   "metrics_95ci_bootstrap": {
     "recall": [
@@ -26,6 +26,6 @@
       0.7203
     ]
   },
-  "distinct_models_scored_against_this_test_set": 2,
-  "warning": "2 different model versions have now been scored against this test set. If a later one was chosen because of an earlier test score, the test set is no longer an honest estimate (golden rule, W03) \u2014 see reports/test_eval_log.json."
+  "distinct_models_scored_against_this_test_set": 3,
+  "warning": "3 different model versions have now been scored against this test set. If a later one was chosen because of an earlier test score, the test set is no longer an honest estimate (golden rule, W03) \u2014 see reports/test_eval_log.json."
 }
